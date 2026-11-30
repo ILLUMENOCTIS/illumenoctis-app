@@ -41,7 +41,7 @@
     const id = u.replace(/^\/_blob\//, '').split('?')[0];
     if (OBJ.has(id)) return OBJ.get(id);
     const pr = (async () => { const { data, error } = await sb.storage.from('assets').download(id); if (error || !data) throw error || new Error('no photo'); return URL.createObjectURL(data); })();
-    OBJ.set(id, pr); pr.catch(() => OBJ.delete(id)); return pr;
+    OBJ.set(id, pr); pr.catch(e => { /* 1.2.309: a missing photo (Supabase 400/404) is not asked for again; other failures may try again */ if (!/not found|400|404|Object not found/i.test(String((e && (e.message || e.statusCode)) || ''))) OBJ.delete(id); }); return pr;
   }
   /* 1.2.215 (user, 16 Nov 2026: "a considerable amount of delay and lag regarding the slideshow and the photos appearing"):
      measured in Chrome - a photo straight from the agency's site: 0.7-1.1 s; the same photo through the resizing service

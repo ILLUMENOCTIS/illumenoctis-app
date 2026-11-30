@@ -56,6 +56,7 @@ async function mediaFile(id, w) {
   try { await kept.put(ck, out.clone()); } catch (e) {}
   return out;
 }
+const GONE = new Map();
 async function blob(id, w, req) {
   if (id.startsWith('bk.')) return dbxFile(id, w, req);
   if (/^(mp|bf)\.[a-z0-9]{8,40}\.[a-z0-9]{2,5}$/.test(id)) return mediaFile(id, w);
@@ -63,8 +64,10 @@ async function blob(id, w, req) {
   if (!/^[A-Za-z0-9._-]{4,120}$/.test(id)) return new Response('', { status: 404 });
   const t = await (await caches.open('illu-auth')).match('/__illu_token'); const tk = t ? await t.text() : '';
   const C = self.ILLU_CONFIG || {}; if (!tk || !C.url) return new Response('', { status: 401 });
+  /* 1.2.309: a photo Supabase does not have is not asked for again for 6 hours (one computer asked 1,886 times in 90 minutes) */
+  const ms = GONE.get(id); if (ms && Date.now() - ms < 6 * 3600e3) return new Response('', { status: 404 });
   const r = await fetch(C.url + '/storage/v1/object/authenticated/assets/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tk, apikey: C.key } });
-  if (!r.ok) return new Response('', { status: r.status });
+  if (!r.ok) { if (r.status === 400 || r.status === 404) GONE.set(id, Date.now()); return new Response('', { status: r.status }); }
   const out = new Response(await r.blob(), { headers: { 'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'max-age=31536000' } });
   try { await kept.put('/_blob/' + id, out.clone()); } catch (e) {}
   return out;
