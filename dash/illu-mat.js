@@ -9,7 +9,7 @@
 (function(){
   if(window.__illuMatOn) return; window.__illuMatOn = true;
   const can = () => !!(window.illu && window.illu.bookingFiles);
-  const IMG = /\.(jpe?g|png|webp|gif|bmp)$/i, VID = /\.(mp4|mov|m4v|webm)$/i;
+  const IMG = /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i, VID = /\.(mp4|mov|m4v|webm)$/i;
   const TTL = 5 * 60 * 1000;
   const M = new Map();          // key -> {at, photos: [url], busy}
   /* 1.2.152: 'bid:<booking card id>' for cards with no Directory model (the models brought in from the agency server) */

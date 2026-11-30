@@ -12,6 +12,8 @@
 'use strict';
 if (window.__illuUsage) return;
 const NET = window.IlluNet;
+/* 1.2.309: an update downloaded from Supabase by the program (a computer without Dropbox) counts too */
+try { if (NET && window.illu && window.illu.onNetAdd) window.illu.onNetAdd(n => NET.add(n)); } catch (e) {}
 if (!NET) return;
 const KO = (() => { try { return localStorage.getItem('illum.lang') === 'ko'; } catch (e) { return false; } })();
 const T = (en, ko) => KO ? ko : en;
