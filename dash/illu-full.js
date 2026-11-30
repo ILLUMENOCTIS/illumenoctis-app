@@ -15,7 +15,11 @@
   const isKO = () => typeof LANG !== 'undefined' && LANG === 'ko';
   const L = (en, ko) => isKO() ? ko : en;
   const src = (u, ref, w) => (window.illu && window.illu.modelPhotos && !window.illu.web) ? 'illuimg://p/' + encodeURIComponent(u) + '?r=' + encodeURIComponent(ref || '') + '&nc=1&w=' + (w || 2000) : (window.__illuSmall ? window.__illuSmall(u, 1400) : u);
-  const small = u => /[?&]w=\d+/.test(u) ? u.replace(/([?&]w=)\d+/, '$1300') : u;
+  /* 1.2.311 (user, 30 Nov 2026: Frankie's Book is 285 photos of 6-13 MB each - "considerable amount of delay and lag"): a photo from her
+     folder is asked for at the size it is shown (the program makes and keeps a smaller copy), never the whole original */
+  const withW = (u, w) => /[?&]w=\d+/.test(u) ? u.replace(/([?&]w=)\d+/, '$1' + w) : (/^\/_blob\//.test(u) && !/\.(mp4|mov|m4v|webm)(\?|$)/i.test(u) ? u + (u.includes('?') ? '&' : '?') + 'w=' + w : u);
+  const small = u => withW(u, 300);
+  const big = u => /^\/_blob\//.test(u) ? withW(u, 2000) : u;
   const SIDEK = 'illu.fvside';
   const narrow = () => matchMedia('(max-width:900px)').matches;
   /* a phone starts with the photo, the details closed; a computer remembers the last choice */
@@ -64,12 +68,12 @@
   function draw(){
     if(!S) return;
     const n = S.photos.length;
-    if(n > 1) try{ window.__illuWarm([1, 2, -1].map(d => S.photos[(S.i + d + n) % n]).filter(u => !(S.vid && S.vid.has(u)))); }catch(e){}
+    if(n > 1) try{ window.__illuWarm([1, 2, -1].map(d => S.photos[(S.i + d + n) % n]).filter(u => !(S.vid && S.vid.has(u))).map(big)); }catch(e){}
     const isV = u => !!(S.vid && S.vid.has(u));
     const cur = S.photos[S.i];
     let vid = box.querySelector('.fvvid');
     if(n && isV(cur)){ if(!vid){ vid = document.createElement('video'); vid.className = 'fvvid'; vid.controls = true; vid.playsInline = true; /* 1.2.259: no video-only full screen - the view's own (with its arrows) */ try{ vid.disablePictureInPicture = true; }catch(e){} vid.addEventListener('dblclick', ev => { ev.preventDefault(); ev.stopPropagation(); try{ if(document.fullscreenElement) document.exitFullscreen(); else box.requestFullscreen(); }catch(x){} }); box.querySelector('.fvstage').appendChild(vid); } if(vid.getAttribute('src') !== cur) vid.src = cur; vid.hidden = false; img.hidden = true; }
-    else { if(vid){ try{ vid.pause(); }catch(e){} vid.hidden = true; vid.removeAttribute('src'); } img.hidden = false; if(n) img.src = cur; }
+    else { if(vid){ try{ vid.pause(); }catch(e){} vid.hidden = true; vid.removeAttribute('src'); } img.hidden = false; if(n) img.src = big(cur); }
     paintTabs();
     img.alt = S.name || '';
     box.querySelector('.fvnm').textContent = S.name || '';

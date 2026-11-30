@@ -1433,7 +1433,9 @@
     const C = $('.d2card'); if(C){ const st = C.querySelector(':scope > .d2slstrip'); if(st) st.dataset.n = ''; slideApply(C); }
   }
   try{ SL.side = localStorage.getItem('illu.d2fullside') !== '0'; }catch(e){}
-  const slImg = (u, w) => isBlob(u) ? u : window.__illuSlideSrc ? window.__illuSlideSrc(u, w) : (window.illu && window.illu.web) ? (window.__illuSmall ? window.__illuSmall(u, w && w <= 400 ? 300 : 900) : u) : 'illuimg://p/' + encodeURIComponent(u) + '?r=' + encodeURIComponent((D2.openM && D2.openM.href) || '') + '&nc=1&w=' + (w || 1400);
+  /* 1.2.311: her own photos at the size shown (300 for the strip, 1400 on the card, 2000 in full view), never the 6-13 MB original */
+  const blobW = (u, w) => { const q = w <= 400 ? 300 : w >= 2000 ? 2000 : 1400; return /[?&]w=\d+/.test(u) ? u.replace(/([?&]w=)\d+/, '$1' + q) : u + (u.includes('?') ? '&' : '?') + 'w=' + q; };
+  const slImg = (u, w) => isBlob(u) ? blobW(u, w || 1400) : window.__illuSlideSrc ? window.__illuSlideSrc(u, w) : (window.illu && window.illu.web) ? (window.__illuSmall ? window.__illuSmall(u, w && w <= 400 ? 300 : 900) : u) : 'illuimg://p/' + encodeURIComponent(u) + '?r=' + encodeURIComponent((D2.openM && D2.openM.href) || '') + '&nc=1&w=' + (w || 1400);
 /* 1.2.254 (user, 18 Nov 2026: "there are too many duplicate images on this slide. I'm seeing a lot of this on a lot of
      the images on the slideshows from numerous cards"): one picture often comes in many file names -
        Webflow    6880dd325b09f80e66ab2d52_aga-9.jpg, …-p-500.jpg, …-p-800.jpg … -p-3200.jpg (up to 8 of one photo)
