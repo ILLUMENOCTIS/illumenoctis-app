@@ -304,7 +304,7 @@
     let c = null; try{ c = BOOK.get(l.cid); }catch(e){}
     const g = c && c.gf && c.gf[l.u];
     const host = (() => { try{ return new URL(l.u).hostname.replace(/^www\./, ''); }catch(e){ return ''; } })();
-    const nm = /drive\.google/.test(host) ? 'Google Drive' : /mediaslide/.test(host) ? 'Mediaslide' : /wetransfer|we\.tl/.test(host) ? 'WeTransfer' : host;
+    const nm = /drive\.google/.test(host) ? 'Google Drive' : /mediaslide/.test(host) ? 'Mediaslide' : /wetransfer|we\.tl/.test(host) ? 'WeTransfer' : /zohopublic/.test(host) ? 'Zoho WorkDrive' : host;
     const pc = !!(window.illu && window.illu.getFilesPlan && !window.illu.web);
     let st = '', cls = '';
     if(g && g.st === 'ok'){ cls = 'ok'; st = L('Saved ' + (g.saved || 0) + ' new' + (g.same ? ' · ' + g.same + ' already there' : '') + (g.failed ? ' · ' + g.failed + ' not saved' : '') + ' → ' + (g.folder || ''), '저장 ' + (g.saved || 0) + '개' + (g.same ? ' · 이미 있음 ' + g.same : '') + (g.failed ? ' · 저장 못 함 ' + g.failed : '') + ' → ' + (g.folder || '')); }

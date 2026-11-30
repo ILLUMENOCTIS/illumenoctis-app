@@ -243,12 +243,12 @@
   }, true);
 
   /* ---- drawing ---- */
-  const isGet = u => /drive\.google\.com\/(drive\/(u\/\d+\/)?folders|file\/d|open\?|uc\?)|\.mediaslide\.com\/package\/view\/|(^|\/\/)(www\.)?(we\.tl\/|wetransfer\.com\/downloads\/)/i.test(String(u || ''));
+  const isGet = u => /drive\.google\.com\/(drive\/(u\/\d+\/)?folders|file\/d|open\?|uc\?)|\.mediaslide\.com\/package\/view\/|(^|\/\/)(www\.)?(we\.tl\/|wetransfer\.com\/downloads\/)|workdrive\.zohopublic\.[a-z.]+\/(folder|file)\//i.test(String(u || ''));   /* 1.2.308: + Zoho WorkDrive */
   window.__illuIsGet = isGet;
   const fileChip = f => {
     const ic = f.kind === 'link' || (f.url && !f.name) ? '🔗' : f.kind === 'video' ? '🎬' : f.kind === 'pdf' ? '📄' : '📎';
     const host = (() => { try{ return new URL(f.url).hostname.replace(/^www\./, ''); }catch(e){ return ''; } })();
-    const label = f.name || (/drive\.google/.test(host) ? 'Google Drive' : /mediaslide/.test(host) ? 'Mediaslide package' : /wetransfer|we\.tl/.test(host) ? 'WeTransfer' : /dropbox/.test(host) ? 'Dropbox' : host || 'link');
+    const label = f.name || (/drive\.google/.test(host) ? 'Google Drive' : /mediaslide/.test(host) ? 'Mediaslide package' : /wetransfer|we\.tl/.test(host) ? 'WeTransfer' : /zohopublic/.test(host) ? 'Zoho WorkDrive' : /dropbox/.test(host) ? 'Dropbox' : host || 'link');
     return '<span class="emf' + (f.url ? ' emlk' : '') + '">' + ic + ' ' + E(label) +
       (f.url && isGet(f.url) ? '<button type="button" class="emget" data-emget="' + E(f.url) + '">' + T('Get files', '파일 받기') + '</button>' : '') +
       (f.url ? '<a class="emopen" href="' + E(f.url) + '" target="_blank" rel="noopener" title="' + E(f.url) + '">↗</a>' : '') + '</span>';

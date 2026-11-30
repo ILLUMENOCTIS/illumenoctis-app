@@ -67,15 +67,21 @@ css.textContent = `
 /* 1.2.270: on a phone (no left menu) the small pill says Supabase too */
 #illuusage.float.green{opacity:.9}
 /* 1.2.270 (user, 21 Nov 2026: "Go with B"): in the left menu, above the search button, with the word Supabase */
-#illuusage.rail{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0 auto 8px;width:52px;box-sizing:border-box;padding:6px 2px;border-radius:12px;font:600 9.5px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:.01em;text-align:center;white-space:normal}
-#illuusage.rail i{width:8px;height:8px;flex:0 0 8px}
-#illuusage.rail .t{display:block}#illuusage.rail .t b{display:block;font-size:11px;font-weight:700}
+#illuusage.inrail{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0 auto 8px;width:52px;box-sizing:border-box;padding:6px 2px;border-radius:12px;font:600 9.5px/1.15 system-ui,-apple-system,sans-serif;letter-spacing:.01em;text-align:center;white-space:normal}
+#illuusage.inrail i{width:8px;height:8px;flex:0 0 8px}
+#illuusage.inrail .t{display:block}#illuusage.inrail .t b{display:block;font-size:11px;font-weight:700}
 /* 1.2.305 (user, 27 Nov 2026 - demo "Status in the side menu": the boards use the full height): in the left menu the status is a
    small round dot; its words show beside it on hover, and a click opens the status as before */
-@media (min-width:761px){#illuusage.rail{position:relative;width:34px;height:34px;padding:0;margin:0 auto 6px;border-radius:50%;justify-content:center;flex:none}
-#illuusage.rail i{width:10px;height:10px;flex:0 0 10px}#illuusage.rail .t{display:none}
+@media (min-width:761px){#illuusage.inrail{position:relative;width:34px;height:34px;padding:0;margin:0 auto 6px;border-radius:50%;justify-content:center;flex:none}
+#illuusage.inrail i{width:10px;height:10px;flex:0 0 10px}#illuusage.inrail .t{display:none}
+/* 1.2.308 (user, 30 Nov 2026: "I want the Supabase usage to be located on the left bar ... right above the email ticker"): the dot
+   was never seen - its class "rail" is also the name of the page's slide-out side panel, whose rules (fixed, pushed off the right
+   edge) moved it off screen. It is now "inrail", and it shows the number itself, like a ticker. */
+#illuusage.inrail i{display:none}#illuusage.inrail .n{display:block;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:-.02em}
+#illuusage.inrail .n small{font-size:8px;font-weight:700;margin-left:1px}
 }
-html[data-theme="dim"] #illuusage.rail.green{background:#22372a;color:#b9e4c5;border-color:#2f5a3b}
+#illuusage .n{display:none}
+html[data-theme="dim"] #illuusage.inrail.green{background:#22372a;color:#b9e4c5;border-color:#2f5a3b}
 #illuubar{position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:2147483001;max-width:min(760px,calc(100vw - 32px));padding:9px 14px;border-radius:10px;font:500 13px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.18);display:flex;gap:12px;align-items:center}
 #illuubar.amber{background:#FFF4E0;color:#5C3A00;border:1px solid #F3D9A6}#illuubar.red{background:#FDE8E8;color:#701515;border:1px solid #F3C2C2}
 #illuubar button{font:600 12px system-ui,sans-serif;border-radius:7px;padding:4px 10px;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit;white-space:nowrap}
@@ -103,10 +109,10 @@ function placeChip() {
   /* 1.2.270: in the left menu, just above the search button, when the menu is on screen; otherwise (phone) the small pill at the bottom */
   const foot = document.querySelector('#shrail .shfoot');
   const railOn = foot && foot.offsetParent !== null;
-  if (railOn) { if (chip.parentElement !== foot) foot.insertBefore(chip, foot.firstChild); chip.classList.remove('float'); chip.classList.add('rail');
+  if (railOn) { if (chip.parentElement !== foot) foot.insertBefore(chip, foot.firstChild); chip.classList.remove('float'); chip.classList.add('inrail');
     /* 1.2.271 (user, 21 Nov 2026: "I also don't see the Supabase usage"): if it does not show in the menu, it goes back to the corner */
-    const r = chip.getBoundingClientRect(); if (!r.width || !r.height || r.bottom > innerHeight + 2 || r.top < 0) { document.body.appendChild(chip); chip.classList.remove('rail'); chip.classList.add('float'); } }
-  else { if (chip.parentElement !== document.body) document.body.appendChild(chip); chip.classList.remove('rail'); chip.classList.add('float'); }
+    const r = chip.getBoundingClientRect(); if (!r.width || !r.height || r.bottom > innerHeight + 2 || r.top < 0) { document.body.appendChild(chip); chip.classList.remove('inrail'); chip.classList.add('float'); } }
+  else { if (chip.parentElement !== document.body) document.body.appendChild(chip); chip.classList.remove('inrail'); chip.classList.add('float'); }
 }
 function levels() {
   const team = teamBytes(), st = S.store || {};
@@ -120,9 +126,9 @@ function paint() {
   placeChip();
   const L = levels(), worst = Math.max(L.egress, L.db, L.files), st = NET.stats();
   NET.setTeamShare(L.team / LIM.egress);
-  const rail = chip.classList.contains('rail');
-  chip.className = (rail ? 'rail ' : 'float ') + (st.braked || st.saver ? 'red' : col(worst));
-  chip.innerHTML = rail ? '<i></i><span class="t">Supabase<b>' + worst + '%</b></span>' : '<i></i><span class="t">' + esc('Supabase ' + worst + '%') + '</span>';
+  const rail = chip.classList.contains('inrail');
+  chip.className = (rail ? 'inrail ' : 'float ') + (st.braked || st.saver ? 'red' : col(worst));
+  chip.innerHTML = rail ? '<i></i><span class="t">Supabase<b>' + worst + '%</b></span><span class="n">' + worst + '<small>%</small></span>' : '<i></i><span class="t">' + esc('Supabase ' + worst + '%') + '</span>';
   chip.title = T('Supabase ' + worst + '% - click for the status', 'Supabase ' + worst + '% - 클릭하면 상태를 봅니다');
   /* banner */
   let msg = '', cls = '', key = '', resume = false;
