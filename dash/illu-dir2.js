@@ -265,9 +265,13 @@
       const n = wkWho(p); return '<span class="d2who" title="' + esc(n + ' is in contact with ' + x.a.name) + '">' + d + esc(n) + '</span>'; });
     const more = ps.filter(p => wkWho(p)).length - who.length;
     const place = esc(([x.a.city, x.a.country].filter(Boolean).join(', ') || 'Location not stated') + (x.a.offices.length > 1 ? ' · ' + x.a.offices.length + ' offices' : ''));
+    /* 1.2.310 (user, 30 Nov 2026: '"set country" is overlapping'): the button sat on top of the row's second line; it is now in that
+       line itself, where the place would be (a click on it opens the country chooser, not the agency) */
+    const setCo = !x.a.country && x.a.domain && !D2.showRemoved;
+    const placeH = setCo ? '<span class="d2locb d2locin" data-d2loc="' + esc(x.a.domain) + '" title="Set this agency’s country">+ Set country</span>' : '<span class="d2pl">' + place + '</span>';
     const sep = '<u class="wksep">·</u>';
     return (l1.length ? '<s class="d2stl">' + l1.join(sep) + '</s>' : '') +
-      '<s class="d2wl">' + (who.length ? '<span class="d2whos">' + who.join('') + (more > 0 ? '<span class="d2who">+' + more + '</span>' : '') + '</span>' + sep : '') + '<span class="d2pl">' + place + '</span></s>';
+      '<s class="d2wl">' + (who.length ? '<span class="d2whos">' + who.join('') + (more > 0 ? '<span class="d2who">+' + more + '</span>' : '') + '</span>' + sep : '') + placeH + '</s>';
   }
   function wkRow(w){
     if(!w) return {cls: '', html: '', tip: ''};
@@ -1307,7 +1311,6 @@
             : (wr = wkRow(D2.showRemoved ? null : WKR.get(x.net.i)), '') + '<div class="d2agw' + (D2.showRemoved ? ' rmd' : '') + (mdiOf(x.net) ? ' mdiw" title="MDI Agency Contact · ' + esc(mdiOf(x.net).a) : '') + '"><button type="button" class="d2ag' + (x === r ? ' on' : '') + wr.cls + '" data-d2ag="' + esc(x.id) + '"' + (wr.tip ? ' title="' + esc(wr.tip) + '"' : '') + '>' +
           '<span class="d2agt"><b>' + esc(x.a.name) + newTag(x.net.added) + '</b>' + rowLines(x, wr) + '</span>' +
           '<span class="d2agn">' + (byMeas ? '<b>' + dirN(x.fit) + '</b><s>of ' + dirN(x.n) + '</s>' : '<b>' + dirN(x.n) + '</b>') + '</span></button>' +
-          (!x.a.country && x.a.domain && !D2.showRemoved ? '<button type="button" class="d2locb" data-d2loc="' + esc(x.a.domain) + '" title="Set this agency’s country">+ Set country</button>' : '') +
           (canRemove() ? (D2.showRemoved ? '<button type="button" class="d2rs" data-d2restore="' + esc(x.id) + '">Show again</button>'
             : '<button type="button" class="d2rm" data-d2rm="' + esc(x.id) + '" title="Hide this agency" aria-label="Hide ' + esc(x.a.name) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9"/><path d="M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>') : '') + '</div>');
         }).join('') +
@@ -3648,6 +3651,8 @@ body.d2max #d2bar{margin-top:0}
 .d2locedit:hover{color:var(--acc,#5A2C57)}
 .d2agw .d2locb{position:absolute;right:44px;bottom:7px;z-index:2;border:1px dashed currentColor;background:var(--surf,#fff);color:var(--acc,#5A2C57);font:600 11px var(--sans,Inter,system-ui,sans-serif);border-radius:999px;padding:1px 8px;cursor:pointer;line-height:16px}
 .d2agw .d2ag.on ~ .d2locb{border-color:#fff}
+.d2agw .d2locb.d2locin{position:static;display:inline-block;flex:none;padding:0 8px;line-height:15px;font-size:10.5px;vertical-align:middle;background:transparent}
+.d2agw .d2ag.on .d2locb.d2locin{border-color:currentColor}
 .d2agw .d2locb:hover{background:var(--acc,#5A2C57);color:#fff;border-style:solid}
 #d2locpop{position:fixed;z-index:3000;width:300px;box-sizing:border-box;background:var(--surf,#fff);border:1px solid var(--line,#E7E2EC);border-radius:14px;box-shadow:0 18px 44px rgba(20,10,30,.22);padding:14px;display:flex;flex-direction:column;gap:9px;font:13px var(--sans,Inter,system-ui,sans-serif);color:var(--ink,#211C26)}
 #d2locpop > s{text-decoration:none;color:var(--mut,#6D6577);font-size:12px;margin-top:-6px}

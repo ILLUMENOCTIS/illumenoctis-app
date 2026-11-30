@@ -324,4 +324,21 @@
   document.head.appendChild(css);
   /* starts on its own on the owner's computer, a minute after the program opens */
   setTimeout(() => { if(isOwner()) run('eu1'); }, 60000);
+  const START = Date.now();
+  /* 1.2.310 (user, 30 Nov 2026: "override the queue and crawl and add now"): a list put in crawlq/eu1 while the program is open starts
+     at once on the owner's computer (it used to wait for the next start of the program). Started only for a list not finished yet. */
+  (function watch(){
+    if(typeof DB === 'undefined' || !DB || !DB.collection){ setTimeout(watch, 5000); return; }
+    let seen = '';
+    try{ DB.collection('crawlq').onSnapshot(sn => {
+      for(const d of (sn.docs || [])){
+        if(d.id !== 'eu1') continue;
+        const v = typeof docOf === 'function' ? docOf(d) : (d.data ? d.data() : null);
+        if(!v || v.finished || !Array.isArray(v.ids) || !v.ids.length) continue;
+        const k = String(v.made || '') + '|' + v.ids.join(',');
+        if(k === seen) continue; seen = k;
+        if(isOwner() && !C.busy && Date.now() - START > 70000) run('eu1');      // the start-up run covers the first minute
+      }
+    }); }catch(e){ setTimeout(watch, 30000); }
+  })();
 })();
