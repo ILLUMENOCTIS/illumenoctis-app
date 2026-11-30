@@ -1418,9 +1418,19 @@
      in memory only). When the agency's page cannot be read, the card says so and links to the page.
      Full view fills the whole window: photo left on a dark ground with the thumbnails under it,
      the card's details on the right. ←/→ photos, F or double-click full view, Esc back. */
-  const SL = {key: '', i: 0, photos: null, state: '', why: '', full: false, side: true};
+  const SL = {key: '', i: 0, photos: null, state: '', why: '', full: false, side: true, tab: 'agency', agency: null, own: null};
+  /* 1.2.306 (user, 30 Nov 2026: Liana's Book / Snaps / Videos were in her Dropbox folder and on her booking card, "but it doesn't
+     appear on the slideshow"): this slideshow only read the agency's page. Her own folder's Book, Snaps and Videos are now tabs
+     here too, the same as the Today / Opus slideshow (1.2.133). Her Book opens first when there is one. */
+  const OWNT = [['book', 'Book', 'Book'], ['snaps', 'Snaps', 'Snaps'], ['videos', 'Videos', 'Video']];
+  const isBlob = u => /^\/_blob\//.test(String(u || ''));
+  function slTab(t){
+    if(t !== 'agency' && !(SL.own && SL.own[t] && SL.own[t].length)) return;
+    SL.tab = t; SL.photos = t === 'agency' ? (SL.agency || []) : SL.own[t]; SL.i = 0;
+    const C = $('.d2card'); if(C){ const st = C.querySelector(':scope > .d2slstrip'); if(st) st.dataset.n = ''; slideApply(C); }
+  }
   try{ SL.side = localStorage.getItem('illu.d2fullside') !== '0'; }catch(e){}
-  const slImg = (u, w) => window.__illuSlideSrc ? window.__illuSlideSrc(u, w) : (window.illu && window.illu.web) ? (window.__illuSmall ? window.__illuSmall(u, w && w <= 400 ? 300 : 900) : u) : 'illuimg://p/' + encodeURIComponent(u) + '?r=' + encodeURIComponent((D2.openM && D2.openM.href) || '') + '&nc=1&w=' + (w || 1400);
+  const slImg = (u, w) => isBlob(u) ? u : window.__illuSlideSrc ? window.__illuSlideSrc(u, w) : (window.illu && window.illu.web) ? (window.__illuSmall ? window.__illuSmall(u, w && w <= 400 ? 300 : 900) : u) : 'illuimg://p/' + encodeURIComponent(u) + '?r=' + encodeURIComponent((D2.openM && D2.openM.href) || '') + '&nc=1&w=' + (w || 1400);
 /* 1.2.254 (user, 18 Nov 2026: "there are too many duplicate images on this slide. I'm seeing a lot of this on a lot of
      the images on the slideshows from numerous cards"): one picture often comes in many file names -
        Webflow    6880dd325b09f80e66ab2d52_aga-9.jpg, …-p-500.jpg, …-p-800.jpg … -p-3200.jpg (up to 8 of one photo)
@@ -1496,11 +1506,21 @@
   /* 1.2.300: the repeat check now runs after the photos are shown - it says which photos to leave out */
   if(window.illu && window.illu.onPhotosCleaned) window.illu.onPhotosCleaned(d => {
     const drop = new Set((d && d.drop) || []); if(!drop.size) return;
-    try{ if(SL.href === d.page && SL.photos){ const cur = SL.i > 0 ? SL.photos[SL.i - 1] : null; const ph = SL.photos.filter(x => !drop.has(x.url)); if(ph.length !== SL.photos.length){ SL.photos = ph; SL.i = cur ? (ph.indexOf(cur) + 1 || Math.min(SL.i, ph.length)) : 0; SL.state = ph.length ? 'ok' : 'none'; const C = $('.d2card'); if(C) slideApply(C); } } }catch(e){}
+    try{ if(SL.href === d.page && SL.agency && SL.tab !== 'agency') SL.agency = SL.agency.filter(x => !drop.has(x.url)); if(SL.href === d.page && SL.photos && SL.tab === 'agency'){ const cur = SL.i > 0 ? SL.photos[SL.i - 1] : null; const ph = SL.photos.filter(x => !drop.has(x.url)); if(ph.length !== SL.photos.length){ SL.photos = ph; SL.agency = ph; SL.i = cur ? (ph.indexOf(cur) + 1 || Math.min(SL.i, ph.length)) : 0; SL.state = ph.length ? 'ok' : 'none'; const C = $('.d2card'); if(C) slideApply(C); } } }catch(e){}
     try{ for(const [k, t] of TS) if(t && t.href === d.page && t.list){ const n = t.list.length, cur = t.list[t.i]; t.list = t.list.filter((u, j) => j === 0 || !drop.has(u)); if(t.list.length !== n){ const j = t.list.indexOf(cur); t.i = j >= 0 ? j : Math.min(t.i, t.list.length - 1); document.querySelectorAll('.uc').forEach(x => { if(ucTileKey(x) === k) ucTilePaint(x); }); } } }catch(e){}
   });
   function slLoad(key, href){
     SL.href = href; SL.key = key; SL.i = 0; SL.photos = null; SL.state = 'loading'; SL.why = '';
+    SL.tab = 'agency'; SL.agency = null; SL.own = null;
+    if(window.__illuMatPhotos && key) window.__illuMatPhotos(key, true).then(mat => {
+      if(SL.key !== key || !mat || !mat.length) return;
+      const own = {book: [], snaps: [], videos: []};
+      for(const x of mat) if(own[x.t]) own[x.t].push({url: x.u, cat: x.t === 'videos' ? 'Video' : x.t === 'snaps' ? 'Snaps' : 'Book', own: 1, r: x.r});
+      if(!own.book.length && !own.snaps.length && !own.videos.length) return;
+      SL.own = own;
+      if(SL.tab === 'agency' && SL.i === 0){ const t = own.book.length ? 'book' : own.snaps.length ? 'snaps' : 'videos'; slTab(t); }
+      else { const C = $('.d2card'); if(C) slideApply(C); }
+    }).catch(() => {});
     if(!(window.illu && window.illu.modelPhotos)){ SL.state = 'none'; SL.why = 'off'; return; }
     if(!/^https?:/i.test(href || '')){ SL.state = 'none'; SL.why = 'nolink'; return; }
     window.illu.modelPhotos(href).then(r => {
@@ -1510,7 +1530,7 @@
       const mainK = main ? samePic(main.dataset && main.dataset.orig || main.currentSrc || main.src) : '';
       /* 1.2.254: every picture once (the phone's reader too), and not the card's own photo again */
       const ph = onePerPic(((r && r.photos) || []).filter(x => x && x.url), x => x.url).filter(x => (!mk || fileKey(x.url) !== mk) && (!mainK || x.cat === 'Video' || samePic(x.url) !== mainK));
-      SL.photos = ph; SL.state = ph.length ? 'ok' : 'none';
+      SL.agency = ph; if(SL.tab === 'agency') SL.photos = ph; SL.state = ph.length ? 'ok' : 'none';
       /* 1.2.149: opened from a card that was on another photo - start on that photo */
       try{ const want = window.__illuTileIdx ? window.__illuTileIdx(key) : ''; if(want){ const j = ph.findIndex(x => fileKey(x.url) === fileKey(want)); if(j >= 0) SL.i = j + 1; } }catch(e){}
       if(SL.keepI != null){ SL.i = Math.min(SL.keepI, ph.length); SL.keepI = null; }
@@ -1519,7 +1539,8 @@
     }).catch(() => { if(SL.key === key){ SL.state = 'none'; SL.why = 'none'; const C = $('.d2card'); if(C) slideApply(C); } });
   }
   /* slide 0 is the card's own photo; 1.. are the agency's other pictures */
-  const slN = () => 1 + ((SL.photos && SL.photos.length) || 0);
+  const slOff = () => SL.tab === 'agency' ? 1 : 0;   /* 1.2.306: her own Book / Snaps / Videos have no card-photo slide */
+  const slN = () => slOff() + ((SL.photos && SL.photos.length) || 0);
   function slGo(i){ const n = slN(); if(n < 2) return; SL.i = ((i % n) + n) % n; const C = $('.d2card'); if(C) slideApply(C); }
   /* 1.2.140 (user, 11 Nov 2026: "For mobile, I want to the card to directly just open without having to select the
      floating card again ... This goes for all cards in whichever board that has the floating function"):
@@ -1557,7 +1578,7 @@
     if(pic.hasAttribute('data-pic')) pic.title = SL.full ? 'Double-click or Esc to go back to the card · drop or paste a photo to replace the card photo' : 'Click for full view · drop or paste a photo to replace the card photo · right-click to copy, save or choose a photo';
     let box = pic.querySelector(':scope > .d2sl');
     if(!box){ box = document.createElement('div'); box.className = 'd2sl'; pic.appendChild(box); }
-    const n = slN(), i = Math.min(SL.i, n - 1), cur = i > 0 ? SL.photos[i - 1] : null;
+    const n = slN(), i = Math.min(SL.i, n - 1), cur = i >= slOff() ? SL.photos[i - slOff()] : null;
     const enc = s2 => String(s2).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
     const full = SL.full;
     let h = '';
@@ -1566,25 +1587,28 @@
     if(cur && curV){ const old = pic.querySelector('.d2sl video.d2slv'); if(old && old.getAttribute('src') === cur.url) h += '<!--v-->'; else h += '<video class="d2sli d2slv" src="' + enc(cur.url) + '" autoplay muted loop playsinline controls disablepictureinpicture preload="metadata"></video>'; }
     else if(cur) h += '<img class="d2sli" alt="" src="' + enc(slImg(cur.url, full ? 2000 : 900)) + '" draggable="false">';
     h += '<button type="button" class="d2slf" data-d2slf aria-pressed="' + full + '" title="' + (full ? 'Exit full view · F or Esc' : 'Full view · F') + '" aria-label="' + (full ? 'Exit full view' : 'Full view') + '">' + (full ? IC_EXIT : IC_FULL) + '<span>' + (full ? 'Exit full view' : 'Full view') + '</span><kbd>F</kbd></button>';
+    /* 1.2.306: Book · Snaps · Videos · Agency, when her booking folder has files */
+    if(SL.own){ const T = OWNT.filter(([k]) => SL.own[k].length).map(([k, l]) => [k, l, SL.own[k].length]).concat([['agency', 'Agency', (SL.agency || []).length + 1]]);
+      h += '<div class="d2sltabs" role="group" aria-label="Which photos">' + T.map(([k, l, c]) => '<button type="button" data-d2sltab="' + k + '" aria-pressed="' + (SL.tab === k) + '">' + l + ' <s>' + c + '</s></button>').join('') + '</div>'; }
     /* 1.2.112: make the photo shown the card photo (only a link is kept - nothing is saved); back to the crawler's photo */
     const PH = window.__illuPhoto, picked = PH && PH.PMAIN && PH.PMAIN.get(m.key);
-    if(cur && !curV && PH && PH.setMain) h += '<button type="button" class="d2slmain" data-d2slmain title="Show this photo on the model’s card, for everyone (the photo is not saved — only which one to show)">★ Use as card photo</button>';
+    if(cur && !curV && !cur.own && PH && PH.setMain) h += '<button type="button" class="d2slmain" data-d2slmain title="Show this photo on the model’s card, for everyone (the photo is not saved — only which one to show)">★ Use as card photo</button>';
     else if(!cur && picked && PH.clearMain) h += '<button type="button" class="d2slmain back" data-d2slunmain title="Go back to the photo the program found">↺ Back to the original photo</button>';
     /* 1.2.305 (user, 27 Nov 2026: "after rotating, I don't see the hide / setting the image as the main card photo"): slide 1
        is the card photo itself, so it had neither - it now says so, and it can be hidden too (the next photo becomes the card photo) */
-    else if(!cur && n > 1 && !curV) h += '<span class="d2slmain on" title="This is the photo on her card. Go to another photo and press “Use as card photo” to change it.">✓ Card photo</span>';
+    else if(!cur && n > 1 && !curV && SL.tab === 'agency') h += '<span class="d2slmain on" title="This is the photo on her card. Go to another photo and press “Use as card photo” to change it.">✓ Card photo</span>';
     /* 1.2.196 (user, 15 Nov 2026: "what happened to the hide photo function?"): since cards open straight in this full view
        (1.2.192) the "Not her - Hide" of the other photo viewer (1.2.174) was out of reach - it is here too now, for a photo
        from her agency page (slide 2 on; slide 1 is her card photo). Hidden for the whole team; the agency site is not changed. */
     if(SL.undo && Date.now() - SL.undo.at < 6000) h += '<button type="button" class="d2slhide und" data-d2slundo title="Put the photo back in her slideshow (Ctrl + Z works too)">✓ Photo hidden · <u>Undo</u></button>';
-    else if(cur && window.__illuHidePhoto && /^https?:/i.test(m.href || '')) h += '<button type="button" class="d2slhide" data-d2slhide title="Hide this photo from the slideshows, for everyone (the agency site is not changed)">⊘ Hide</button>';
-    else if(!cur && n > 1 && SL.photos && SL.photos[0] && window.__illuHidePhoto && PH && PH.setMain && /^https?:/i.test(m.href || '')) h += '<button type="button" class="d2slhide" data-d2slhide1 title="Not her - hide this photo for everyone; the next photo becomes her card photo (the agency site is not changed)">⊘ Hide</button>';
+    else if(cur && !cur.own && window.__illuHidePhoto && /^https?:/i.test(m.href || '')) h += '<button type="button" class="d2slhide" data-d2slhide title="Hide this photo from the slideshows, for everyone (the agency site is not changed)">⊘ Hide</button>';
+    else if(!cur && n > 1 && SL.tab === 'agency' && SL.photos && SL.photos[0] && window.__illuHidePhoto && PH && PH.setMain && /^https?:/i.test(m.href || '')) h += '<button type="button" class="d2slhide" data-d2slhide1 title="Not her - hide this photo for everyone; the next photo becomes her card photo (the agency site is not changed)">⊘ Hide</button>';
     /* 1.2.148: turn the photo shown (for everyone) */
-    if(!curV && (cur || pic.querySelector(':scope > img')) && window.__illuRotBtns) h += window.__illuRotBtns('d2rot');
+    if(!curV && !(cur && cur.own) && (cur || pic.querySelector(':scope > img')) && window.__illuRotBtns) h += window.__illuRotBtns('d2rot');
     if(n > 1){
       h += '<button type="button" class="d2sln prev" data-d2sl="-1" aria-label="Previous photo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg></button>' +
         '<button type="button" class="d2sln next" data-d2sl="1" aria-label="Next photo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>' +
-        '<div class="d2slc"><b>' + (i + 1) + ' / ' + n + '</b>' + (cur && cur.cat === 'Polaroids' ? '<span>Polaroids</span>' : '') + '</div>';
+        '<div class="d2slc"><b>' + (i + 1) + ' / ' + n + '</b>' + (cur && (cur.cat === 'Polaroids' || cur.own) ? '<span>' + enc(cur.cat) + '</span>' : '') + '</div>';
       if(n <= 14 && !full) h += '<div class="d2sld">' + Array.from({length: n}, (_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div>';
     }else if(SL.state === 'loading'){
       h += '<div class="d2slst"><i></i>Looking for more photos…</div>';
@@ -1600,11 +1624,11 @@
     try{ const L2 = SL.photos || [], nn = L2.length; if(nn && window.__illuWarm) window.__illuWarm([SL.i, SL.i + 1, SL.i - 2].map(j => L2[((j % nn) + nn) % nn]).filter(x => x && x.cat !== 'Video' && !/\.(mp4|mov|webm)(\?|$)/i.test(x.url)).map(x => slImg(x.url, full ? 2000 : 900))); }catch(e){}
     /* full view: the thumbnails under the photo, and the profile link in the details */
     let strip = C.querySelector(':scope > .d2slstrip');
-    if(full && n > 1){
+    if(full && (n > 1 || !slOff())){
       if(!strip){ strip = document.createElement('div'); strip.className = 'd2slstrip'; strip.setAttribute('aria-label', 'All photos'); C.appendChild(strip); }
       const main = pic.querySelector(':scope > img');
       const isVu = x => x.cat === 'Video' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(x.url || '');
-      const srcs = [main ? (main.currentSrc || main.src) : ''].concat(SL.photos.map(x => isVu(x) ? 'video:' + x.url : slImg(x.url, 240)));
+      const srcs = (slOff() ? [main ? (main.currentSrc || main.src) : ''] : []).concat(SL.photos.map(x => isVu(x) ? 'video:' + x.url : slImg(x.url, 240)));
       if(strip.dataset.n !== String(n) || strip.dataset.k !== SL.key){ strip.dataset.n = n; strip.dataset.k = SL.key;
         strip.innerHTML = srcs.map((u, k) => '<button type="button" class="d2slt" data-d2slt="' + k + '" aria-label="Photo ' + (k + 1) + '">' + (u && u.startsWith('video:') ? '<video muted preload="metadata" src="' + enc(u.slice(6)) + '#t=0.5"></video><i class="d2slplay" aria-hidden="true">▶</i>' : u ? '<img alt="" loading="lazy" src="' + enc(u) + '">' : '') + '</button>').join(''); }
       strip.querySelectorAll('.d2slt').forEach((b, k) => b.classList.toggle('on', k === i));
@@ -1634,6 +1658,7 @@
   window.__illuSlide = () => ({key: SL.key, i: SL.i, n: slN(), state: SL.state, why: SL.why, full: SL.full});
   document.addEventListener('click', e => {
     if(!DV() || !D2.open || !e.target.closest) return;
+    const tb = e.target.closest('[data-d2sltab]'); if(tb){ e.preventDefault(); e.stopPropagation(); slTab(tb.dataset.d2sltab); return; }
     const a = e.target.closest('[data-d2sl]'); if(a){ e.preventDefault(); e.stopPropagation(); slGo(SL.i + (+a.dataset.d2sl)); return; }
     const t = e.target.closest('[data-d2slt]'); if(t){ e.preventDefault(); e.stopPropagation(); slGo(+t.dataset.d2slt); return; }
     if(e.target.closest('[data-d2slf]')){ e.preventDefault(); e.stopPropagation(); slFull(!SL.full); return; }
@@ -3025,6 +3050,11 @@ body.d2max .d2tog{left:-17px;width:17px}
 .d2sln.prev{left:10px}.d2sln.next{right:10px}
 .d2card .litpic:hover .d2sln,.d2sln:focus-visible{opacity:1}
 .d2sln:hover{transform:translateY(-50%) scale(1.08)}
+.d2sltabs{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:rgba(27,23,36,.55);z-index:3}
+.d2sltabs button{border:0;background:transparent;color:#fff;border-radius:999px;padding:4px 11px;font:600 12px var(--sans);cursor:pointer;white-space:nowrap}
+.d2sltabs button[aria-pressed="true"]{background:#fff;color:#1B1724}
+.d2sltabs s{text-decoration:none;opacity:.7;font-size:11px;margin-left:2px}
+.d2card.d2full .d2sltabs{top:16px}
 .d2slc{position:absolute;left:10px;top:44px;display:flex;gap:6px;align-items:center;color:#fff;font:600 11px var(--sans);letter-spacing:.05em;pointer-events:none!important}
 .d2slc b{background:rgba(27,23,36,.5);padding:3px 8px;border-radius:999px;font-weight:600}
 .d2slc span{text-shadow:0 1px 6px rgba(0,0,0,.5)}

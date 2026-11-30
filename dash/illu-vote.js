@@ -1702,6 +1702,10 @@
     const res = await ASSETS.upload(new File([b], 'vote.jpg', {type: b.type || 'image/jpeg'}));
     return res && res.id && !res.queued ? '/_blob/' + res.id : '';   // 1.2.268: only a copy that reached Dropbox is shared
   }
+  /* 1.2.306 (user, 30 Nov 2026: Liana's Book / Snaps / Videos arrived a minute after her card was made and were not on the
+     vote page): a card read before her files arrived was not read again for 6 hours. One with nothing of her own yet is read
+     again after 10 minutes. */
+  const galAge = g => (g && ((g.b && g.b.length) || (g.s && g.s.length) || (g.v && g.v.length))) ? 6 * 3600 * 1000 : 10 * 60 * 1000;
   /* 1.2.204 (user, 16 Nov 2026, approved demo "Vote Slideshow Panel"): the vote page's slideshow has Book, Snaps, Videos
      and Agency. Her booking folder's files are shown through a view-only Dropbox link to each file (nothing copied into the
      program); when Dropbox can't make links, photos fall back to the program's own small copy (1.2.171) and videos are left out. */
@@ -1804,7 +1808,7 @@
       const gb = gal && gal.done ? {b: gal.b || [], s: gal.s || [], v: gal.v || [], a: gal.a || []} : (old.gb || null);
       if(gb && (gb.b.length || gb.s.length || gb.v.length || gb.a.length)) c[h].gb = gb;
       try{ const d = pubDetails(st.k); if(Object.keys(d).length) c[h].d = d; }catch(e){}
-      if(!gal || (!gal.busy && Date.now() - gal.at > 6 * 3600 * 1000)){ GAL.set(h, Object.assign({}, gal || {}, {ps: (gal && gal.ps) || old.ps || [], sm: Object.assign({}, old.sm || {}), at: Date.now(), busy: true, done: !!gal})); const k0 = st.k, o0 = old; GALQ = GALQ.then(() => gather(k0, h, o0)).catch(() => {}); }
+      if(!gal || (!gal.busy && Date.now() - gal.at > galAge(gal))){ GAL.set(h, Object.assign({}, gal || {}, {ps: (gal && gal.ps) || old.ps || [], sm: Object.assign({}, old.sm || {}), at: Date.now(), busy: true, done: !!gal})); const k0 = st.k, o0 = old; GALQ = GALQ.then(() => gather(k0, h, o0)).catch(() => {}); }
     }
     try{ publishGal(); }catch(e){}
     /* 1.2.268: compared with the keys in one order - the database hands the stored copy back with its keys re-ordered,
@@ -1825,7 +1829,7 @@
       const k = b.k || ('bid:' + b.id), h = hash(k), old = GALNOW[h] || PUBNOW[h] || {};
       const gal = GAL.get(h), ps = gal && gal.done ? gal.ps : (old.ps || []), sm = Object.assign({}, old.sm || {}, (gal && gal.sm) || {});
       if(ps.length || Object.keys(sm).length){ c[h] = {}; if(ps.length) c[h].ps = ps; if(Object.keys(sm).length) c[h].sm = sm; }
-      if(!gal || (!gal.busy && Date.now() - gal.at > 6 * 3600 * 1000)){ GAL.set(h, {ps: (gal && gal.ps) || old.ps || [], sm: Object.assign({}, old.sm || {}), at: Date.now(), busy: true, done: !!gal}); GALQ = GALQ.then(() => gather(k, h, old)).catch(() => {}); }
+      if(!gal || (!gal.busy && Date.now() - gal.at > galAge(gal))){ GAL.set(h, {ps: (gal && gal.ps) || old.ps || [], sm: Object.assign({}, old.sm || {}), at: Date.now(), busy: true, done: !!gal}); GALQ = GALQ.then(() => gather(k, h, old)).catch(() => {}); }
     }
     if(stab(c) === stab(GALNOW)) return;
     GALNOW = c; save('vpub/gal', {c, at: nowIso(), by: me()});
