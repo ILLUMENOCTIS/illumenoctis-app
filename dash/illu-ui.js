@@ -45,8 +45,21 @@
     closeAtlas();
   });
 
+  const uz = v => { try{ document.documentElement.style.setProperty('--uz', String(v > 0 ? v : 1)); }catch(e){} };
+  { const st = document.createElement('style'); st.id = 'illu-uz';
+    st.textContent = ':root{--uz:1}@media (min-width:881px){' +
+      'html #shrail,html #appbar{zoom:calc(1 / var(--uz))}' +
+      'html body.sh2 .w{padding-left:calc(var(--shrail) / var(--uz) + 24px)!important}' +
+      'html .w{padding-top:calc(var(--topb) / var(--uz))!important}' +
+      'html header{top:calc(var(--topb) / var(--uz))!important}' +
+      'html .side{top:calc(var(--topb) / var(--uz) + var(--hdrh) + 10px)!important;max-height:calc(100vh - var(--topb) / var(--uz) - var(--hdrh) - 20px)!important}' +
+      'html .pane{scroll-margin-top:calc(var(--topb) / var(--uz) + var(--hdrh) + 10px)!important}}';
+    document.head.appendChild(st); }
   /* page zoom: − 100% + in the top bar (Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel do the same) */
   if(window.illu && window.illu.zoom){
+    /* 1.2.307 (user, 30 Nov 2026: "I want to be able to zoom in and out without the top and left bars being affected"):
+       the page zooms as before, and the top bar and the menu on the left are zoomed back by the same amount, so they keep
+       their size and place; only the page under them gets bigger or smaller. Computers only (the top bar is fixed from 881 px). */
     const put = () => {
       const r = document.querySelector('#appbar .abr');
       if(!r){ setTimeout(put, 500); return; }
@@ -57,12 +70,12 @@
       r.insertBefore(z, r.firstChild);
       const show = v => { const b = z.querySelector('.zv'); if(b) b.textContent = Math.round((v || 1) * 100) + '%'; };
       let cur = 1;
-      window.illu.zoom(null).then(v => { cur = v; show(v); }).catch(() => {});
-      if(window.illu.onZoom) window.illu.onZoom(v => { cur = v; show(v); });
+      window.illu.zoom(null).then(v => { cur = v; show(v); uz(v); }).catch(() => {});
+      if(window.illu.onZoom) window.illu.onZoom(v => { cur = v; show(v); uz(v); });
       z.addEventListener('click', e => {
         const b = e.target.closest('[data-z]'); if(!b) return;
         const d = b.dataset.z, nz = d === '0' ? 1 : cur + (d === '+' ? 0.1 : -0.1);
-        window.illu.zoom(nz).then(v => { cur = v; show(v); });
+        window.illu.zoom(nz).then(v => { cur = v; show(v); uz(v); });
       });
     };
     put();

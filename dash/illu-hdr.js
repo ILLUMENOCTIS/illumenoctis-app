@@ -60,6 +60,10 @@
   let SIDE = null;
   const undo = () => { if(SIDE){ SIDE.style.marginTop = SIDE.style.marginLeft = SIDE.style.minHeight = ''; SIDE.classList.remove('hdrside'); SIDE = null; } };
   function fix(){
+    /* 1.2.307 (user, 30 Nov 2026: "how this board works keeps moving up and down"): the row moved up beside the tabs left an
+       empty place where it was, so the next look (any change on the board) chose something else, put it back, and so on.
+       Each look now starts from the board as it is without the move; nothing is drawn in between, so nothing jumps. */
+    undo();
     const t = document.getElementById('shsub2');
     if(!t || t.hidden || !t.offsetParent || !wide()){ undo(); return; }
     let side = null;
