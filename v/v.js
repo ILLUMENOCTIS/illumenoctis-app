@@ -15,8 +15,13 @@
   if (KO) document.documentElement.lang = 'ko';
   const SIGNEDID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const du = (i, r) => 'https://dl.dropboxusercontent.com/scl/fi/' + encodeURIComponent(i) + '/p?rlkey=' + encodeURIComponent(r);
-  let sb = null;
-  const client = () => sb || (sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'illu.auth' } }));
+  /* 1.2.319: the sign-in library (110 KB) is only fetched when someone votes - a person who only looks never downloads it */
+  let sb = null, SBL = null;
+  const loadSb = () => SBL || (SBL = new Promise((ok, no) => { if (window.supabase) return ok(); const sc = document.createElement('script'); sc.src = '../vendor/supabase.js?v=1.2.305'; sc.onload = () => ok(); sc.onerror = () => { SBL = null; no(new Error('Failed to fetch')); }; document.head.appendChild(sc); }));
+  const clientNow = () => sb || (sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'illu.auth' } }));
+  const client = async () => { await loadSb(); return clientNow(); };
+  /* who is signed in on this phone, read from the saved sign-in without loading the library */
+  const savedUser = () => { try { const j = JSON.parse(LS.get('illu.auth') || 'null'); const u = j && (j.user || (j.currentSession && j.currentSession.user)); return u && u.id ? u.id : ''; } catch (e) { return ''; } };
 
   let D = null, ME = '', MYNAME = '';
   const S = { view: 'list', cur: 0, tab: 'b', i: 0, sheet: false, who: LS.get('illum.vname') || '', err: '', busy: false };
@@ -27,9 +32,10 @@
   const PEND = new Map(); let PT = 0;
 
   const TABS = [['b', L('Book', '북')], ['s', L('Snaps', '스냅')], ['v', L('Videos', '영상')], ['a', L('Agency', '에이전시')]];
-  const items = (m, t) => t === 'a' ? (m.a || []).map(u => ({ u })) : t === 'v' ? (m.v || []).map(x => ({ u: du(x[0], x[1]), vid: true, n: x[2] || '' })) : (m[t] || []).map(x => ({ u: du(x[0], x[1]) }));
+  /* 1.2.319: photos carry a 300 px copy for the list and the strip ([id, key, thumb id, thumb key]) */
+  const items = (m, t) => t === 'a' ? (m.a || []).map(u => ({ u, t: u })) : t === 'v' ? (m.v || []).map(x => ({ u: du(x[0], x[1]), vid: true, n: x[2] || '' })) : (m[t] || []).map(x => ({ u: du(x[0], x[1]), t: x.length >= 4 ? du(x[2], x[3]) : du(x[0], x[1]) }));
   const tabsOf = m => TABS.filter(([t]) => items(m, t).length);
-  const cover = m => { for (const t of ['b', 's', 'a']) { const x = items(m, t); if (x.length) return x[0].u; } return ''; };
+  const cover = m => { for (const t of ['b', 's', 'a']) { const x = items(m, t); if (x.length) return x[0].t || x[0].u; } return ''; };
 
   /* ---------- open the link ---------- */
   async function boot() {
@@ -45,7 +51,7 @@
       app.innerHTML = '<p class="msg err">' + H(L('This link could not be opened. It may have been removed, or there is no connection.', '링크를 열 수 없습니다. 삭제되었거나 인터넷 연결이 없습니다.')) + '</p>';
       return;
     }
-    try { const { data } = await client().auth.getSession(); const u = data && data.session && data.session.user; if (u && SIGNEDID.test(u.id)) { ME = u.id; MYNAME = ((D.people || []).find(p => p[0] === ME) || [])[1] || LS.get('illum.vname') || ''; } } catch (e) {}
+    { const u = savedUser(); if (u && SIGNEDID.test(u)) { ME = u; MYNAME = ((D.people || []).find(p => p[0] === ME) || [])[1] || LS.get('illum.vname') || ''; } }
     S.view = D.m.length > 1 ? 'list' : 'model';
     render();
   }
@@ -78,9 +84,9 @@
     const cell = (l, v) => '<div><small>' + H(l) + '</small>' + H(v === '' || v == null ? '–' : v) + '</div>';
     const pic = !cur ? '<div class="pic"><p class="none">' + H(L('No photos yet', '아직 사진이 없습니다')) + '</p></div>'
       : '<div class="pic" id="pic"><span class="n">' + (S.i + 1) + ' / ' + it.length + '</span>' +
-        (cur.vid ? '<video controls playsinline preload="metadata" src="' + H(cur.u) + '"></video>' : '<img src="' + H(cur.u) + '" alt="" referrerpolicy="no-referrer">') +
+        (cur.vid ? '<video controls playsinline preload="metadata" src="' + H(cur.u) + '"></video>' : '<img src="' + H(cur.u) + '" alt="" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"' + (cur.t && cur.t !== cur.u ? ' style="background:#000 url(&quot;' + H(cur.t) + '&quot;) center/contain no-repeat"' : '') + '>') +
         (it.length > 1 ? '<button type="button" class="ar l" data-ar="-1" aria-label="' + H(L('Previous', '이전')) + '">‹</button><button type="button" class="ar r" data-ar="1" aria-label="' + H(L('Next', '다음')) + '">›</button>' : '') + '</div>';
-    const strip = it.length > 1 ? '<div class="strip" id="strip">' + it.map((x, j) => '<button type="button" class="' + (j === S.i ? 'on' : '') + (x.vid ? ' vd' : '') + '" data-th="' + j + '">' + (x.vid ? '▶' : '<img src="' + H(x.u) + '" alt="" loading="lazy" referrerpolicy="no-referrer">') + '</button>').join('') + '</div>' : '';
+    const strip = it.length > 1 ? '<div class="strip" id="strip">' + it.map((x, j) => '<button type="button" class="' + (j === S.i ? 'on' : '') + (x.vid ? ' vd' : '') + '" data-th="' + j + '">' + (x.vid ? '▶' : '<img src="' + H(x.t || x.u) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">') + '</button>').join('') + '</div>' : '';
     const more = tot > it.length ? '<p class="more">' + H(L('The first ' + it.length + ' of ' + tot, '전체 ' + tot + '개 중 처음 ' + it.length + '개')) + '</p>' : '';
     const kv = [[L('Available', '가능'), m.av], [L('Stay', '체류'), m.stay], [L('Guarantee', '개런티'), m.gty]].filter(x => x[1]);
     return '<div class="vw"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + '</div>' +
@@ -158,7 +164,7 @@
     const want = new Map(PEND);
     try {
       const cards = [...want.keys()].map(h => { const m = D.m.find(x => x.h === h); return { k: m.k, h }; });
-      const { data: st, error: e1 } = await client().rpc('illu_vote_state', { p_cards: cards });
+      const { data: st, error: e1 } = await (await client()).rpc('illu_vote_state', { p_cards: cards });
       if (e1) throw e1;
       if (!st) { ME = ''; S.sheet = true; render(); FLUSHING = false; return; }
       const people = (st.people || []).map(p => p[0]).filter(id => SIGNEDID.test(id));
@@ -173,7 +179,7 @@
         if ((s.mine || '') === v) { after.push([h, v, s.round]); continue; }
         put.push({ k: o.k, r: String(s.round), v }); after.push([h, v, s.round]);
       }
-      if (put.length) { const { error: e2 } = await client().rpc('illu_vote_put', { p_items: put }); if (e2) throw e2; }
+      if (put.length) { const { error: e2 } = await (await client()).rpc('illu_vote_put', { p_items: put }); if (e2) throw e2; }
       for (const [h, v, r] of after) { if (v) MINE[h] = { v, r }; else delete MINE[h]; }
       keepMine();
       for (const h of want.keys()) if (PEND.get(h) === want.get(h)) PEND.delete(h);
@@ -189,9 +195,9 @@
     if (!S.who || !pw) return;
     S.busy = true; S.err = ''; render(); document.getElementById('pin').value = pw;
     try {
-      const { data: em, error: e1 } = await client().rpc('login_email', { p_name: S.who });
+      const { data: em, error: e1 } = await (await client()).rpc('login_email', { p_name: S.who });
       if (e1 || !em) throw e1 || new Error('Invalid login');
-      const { data, error: e2 } = await client().auth.signInWithPassword({ email: em, password: pw });
+      const { data, error: e2 } = await (await client()).auth.signInWithPassword({ email: em, password: pw });
       if (e2) throw e2;
       ME = data.session.user.id; MYNAME = S.who; LS.set('illum.vname', S.who);
       S.sheet = false; S.busy = false;

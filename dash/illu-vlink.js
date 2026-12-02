@@ -1,4 +1,4 @@
-/* ILLUMÉNOCTIS 1.2.316 (+1.2.317 one row) - the KakaoTalk vote link (user, 2 Dec 2026, approved demo "Vote Link Demo":
+/* ILLUMÉNOCTIS 1.2.316 (+1.2.317 one row, +1.2.319 prepared ahead) - the KakaoTalk vote link (user, 2 Dec 2026, approved demo "Vote Link Demo":
    "I want to send a link of a model card to show them the book/snaps/videos on the card ... and then make the vote",
    "the option to send either 1 model or multiple", "take out this explanation and place the 'Add to Link' in that space").
 
@@ -130,4 +130,31 @@
 `;
   document.head.appendChild(st);
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintBar); else paintBar();
+
+  /* 1.2.319 (user, 2 Dec 2026: "can we make it even faster?" - "as long as it doesn't affect the supabase data usage"):
+     on the office computer (Paul's login, Dropbox connected), the photos of the models on the Booking board are prepared
+     ahead in the background - 3 minutes after the program opens and then every 30 minutes, one model after another, two
+     photos at a time - so pressing the link button is usually instant. It works from the booking cards already on this
+     computer and talks only to Dropbox: nothing is read from or saved to Supabase. */
+  let PREP = false;
+  async function prepAhead(){
+    if(PREP || BUSY || !canMake()) return;
+    let admin = false; try{ admin = typeof isAdmin === 'function' && isAdmin(); }catch(e){}
+    if(!admin) return;
+    let cards = [];
+    try{ cards = [...BOOK.values()].filter(c => c && (c.st === 'proc' || !c.st) && c.nm); }catch(e){ return; }
+    if(!cards.length) return;
+    PREP = true;
+    try{
+      for(const c of cards){
+        if(BUSY) break;   /* a link being made goes first */
+        let name = ''; try{ name = bvFolderName(c); }catch(e){}
+        if(!name) continue;
+        try{ const r = await window.illu.vlinkMake({prep: true, models: [{name, first: String(c.nm || '').trim(), k: c.k || 'bid:' + c.id, nm: c.nm}]}); if(r && r.scope) break; }catch(e){}
+      }
+    }finally{ PREP = false; }
+  }
+  setTimeout(prepAhead, 3 * 60 * 1000);
+  setInterval(prepAhead, 30 * 60 * 1000);
+  window.__illuVLinkPrepAhead = prepAhead;   /* tests */
 })();
