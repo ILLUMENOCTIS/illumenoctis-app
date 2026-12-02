@@ -33,10 +33,12 @@
   window.__illuLinkRow = k => '<div class="vlrow" data-vlrow="' + E(k) + '">' + rowInner(k) + '</div>';
   window.__illuSendRow = () => '';
 
-  function toast(msg, kind, ms){
+  function toast(msg, kind, ms, act){
     let t = document.getElementById('vltoast');
     if(!t){ t = document.createElement('div'); t.id = 'vltoast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.className = kind || ''; t.textContent = msg; t.hidden = false;
+    /* 1.2.320: a button inside the message (Reconnect Dropbox) */
+    if(act){ const b = document.createElement('button'); b.type = 'button'; b.className = 'vlact'; b.textContent = act.label; b.addEventListener('click', ev => { ev.stopPropagation(); t.hidden = true; act.fn(); }); t.appendChild(document.createElement('br')); t.appendChild(b); }
     clearTimeout(t.__t); if(ms !== 0) t.__t = setTimeout(() => { t.hidden = true; }, ms || 4000);
   }
   const nameOf = k => { try{ const i = window.__illuKInfo ? window.__illuKInfo(k) : null; if(i && i.nm) return i.nm; }catch(e){} try{ const c = /^bid:/.test(k) ? BOOK.get(k.slice(4)) : bkForKey(k); if(c && c.nm) return c.nm; }catch(e){} return ''; };
@@ -97,9 +99,19 @@
       const byn = (people.find(p => p[0] === me) || [])[1] || '';
       const r = await window.illu.vlinkMake(view ? {models, view: true} : {models, people, by: me, byn});
       if(!r || !r.ok){
-        const why = r && r.scope ? L('Dropbox does not allow share links yet: turn on "sharing.write" for the ILLUMENOCTIS MDI app (Dropbox App Console › Permissions), then reconnect Dropbox in Settings.', 'Dropbox 공유 링크 권한이 아직 없습니다: ILLUMENOCTIS MDI 앱의 sharing.write를 켠 뒤 (Dropbox App Console › Permissions), 설정에서 Dropbox를 다시 연결하세요.')
+        const why = r && r.scope ? L('Dropbox needs one more OK before this computer can make share links. Press Reconnect Dropbox, then Allow on the Dropbox page.', '이 컴퓨터가 공유 링크를 만들려면 Dropbox 승인이 한 번 더 필요합니다. Dropbox 다시 연결을 누른 뒤 Dropbox 페이지에서 허용을 누르세요.')
           : r && r.need ? L('Connect Dropbox on this computer first (Settings › Dropbox).', '먼저 이 컴퓨터에서 Dropbox를 연결하세요 (설정 › Dropbox).')
           : L('The link could not be made: ', '링크를 만들 수 없습니다: ') + ((r && r.why) || '?');
+        /* 1.2.320: Dropbox keeps the permissions a sign-in had when it was made - after "sharing" is turned on, this computer
+           signs in to Dropbox once more (a Dropbox page opens: Allow) */
+        if(r && (r.scope || r.need) && window.illu.dropboxConnect){
+          toast(why, 'warn', 0, {label: L('Reconnect Dropbox', 'Dropbox 다시 연결'), fn: async () => {
+            toast(L('A Dropbox page has opened in your browser - press Allow there, then come back here.', '브라우저에 Dropbox 페이지가 열렸습니다 - 허용을 누른 뒤 이곳으로 돌아오세요.'), '', 0);
+            let c = null; try{ c = await window.illu.dropboxConnect(); }catch(e){ c = {ok: false, why: String(e && e.message || e)}; }
+            toast(c && c.ok !== false ? L('✓ Dropbox reconnected - press the link button again', '✓ Dropbox 다시 연결됨 - 링크 버튼을 다시 누르세요') : L('Dropbox was not reconnected: ', 'Dropbox 연결 안 됨: ') + ((c && c.why) || ''), c && c.ok !== false ? 'ok' : 'warn', 8000);
+          }});
+          return;
+        }
         toast(why, 'warn', 12000); return;
       }
       const one = models.length === 1;
@@ -156,6 +168,7 @@
 #vlmenu b{display:block;font:700 13px system-ui,sans-serif}#vlmenu small{display:block;font:500 11.5px system-ui,sans-serif;color:#857d8c}
 #vltray svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #vltoast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:2147483001;max-width:min(560px,calc(100vw - 24px));background:#2b2230;color:#fff;border-radius:999px;padding:9px 16px;font:600 12.5px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
+#vltoast .vlact{margin-top:8px;border:0;border-radius:999px;background:#fff;color:#2b2230;font:700 12.5px system-ui,sans-serif;padding:6px 14px;cursor:pointer}
 #vltoast.ok{background:#2f6b3f}#vltoast.warn{background:#9a3412;border-radius:14px}
 `;
   document.head.appendChild(st);
