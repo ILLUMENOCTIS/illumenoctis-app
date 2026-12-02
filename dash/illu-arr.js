@@ -423,14 +423,23 @@
     for(let i = 0; i < N; i++){ const d = addD(a, i), w = d.getDay(), n = counts[i];
       dy += '<button type="button" class="' + (w === 6 ? 'sat' : w === 0 ? 'sun wk0' : '') + (same(d, today()) ? ' t' : '') + '" style="left:calc(var(--dw) * ' + i + ')" data-adopenday="' + d.getTime() + '" title="' + H(dayLong(d) + ' · ' + L(n + ' in town — open this day', n + '명 체류 — 이 날 열기')) + '"><small class="w3">' + H(wdS(d)) + '</small><small class="w1">' + H(wdS(d).charAt(0)) + '</small><span class="dn">' + d.getDate() + '</span></button>';
       cnt += '<i style="left:calc(var(--dw) * ' + i + ');height:' + Math.round(n / mx * 100) + '%"></i><span style="left:calc(var(--dw) * ' + i + ')" title="' + H(fmt(d) + ': ' + L(n + ' in town', n + '명 체류')) + '">' + n + '</span>'; }
-    const body = rows.map(m => {
+    /* 1.2.312 (user, 2 Dec 2026, chose option 2 of the demo "Departed Models Demo": "Angelina and Zlata S have departed ... The
+       models are currently still showing on the graph"): models whose stay has ended fold into one line at the bottom,
+       "Departed (N) ›", newest first; a click opens their faded rows (with the date they left) and closes them again. The
+       In town counts are unchanged (they are by day). */
+    const T0d = today(), live = rows.filter(m => !(m.out < T0d)), gone = rows.filter(m => m.out < T0d).sort((p, q) => q.out - p.out);
+    const rowH = m => {
       const s0 = Math.max(0, ix(m.ind)), s1 = Math.min(N, ix(m.out) + 1), cl = m.ind < a, cr = m.out >= z, fa = flight(m.c, 'a'), fz = flight(m.c, 'd');
       const ap = [...APPT.values()].filter(x => x.m === m.id).map(x => ({x, d: fromIso(x.d)})).filter(o => o.d && o.d >= a && o.d < z).map(o => '<i class="adtlp" style="left:calc(var(--dw) * ' + (ix(o.d) + .5) + ')" title="' + H(fmt(o.d) + ' ' + (o.x.t || '') + ' · ' + (o.x.title || '')) + '"></i>').join('');
       const bar = s1 > s0 ? '<button type="button" class="adtlb' + (cl ? ' cl' : '') + (cr ? ' cr' : '') + (m.tbd ? ' tbd' : '') + '" data-adpick="' + H(m.id) + '" data-adtl="1" style="--c:' + m.col + ';left:calc(var(--dw) * ' + s0 + ' + 1px);width:calc(var(--dw) * ' + (s1 - s0) + ' - 2px)" title="' + H(m.nm + ' · ' + fmt(m.ind) + ' ' + fa.t + ' ' + apShort(fa) + ' → ' + (m.tbd ? L('departure not decided', '출국 미정') : fmt(m.out) + ' ' + fz.t + ' ' + apShort(fz)) + ' · ' + (m.tbd ? 'TBD' : L(m.len + ' days', m.len + '일'))) + '">' +
         (cl ? '<em>‹ ' + L('since ', '') + fmt(m.ind) + L('', '부터') + '</em>' : '<span class="fa">✈ ' + H(fa.t || '--:--') + (apShort(fa) ? ' ' + H(apShort(fa)) : '') + '</span>') + '<b>' + H(first1(m.nm)) + '</b><em>' + (m.tbd ? 'TBD' : L(m.len + ' days', m.len + '일')) + '</em>' +
         (cr ? '<em class="r">' + (m.tbd ? L('departure TBD ›', '출국 미정 ›') : L('until ', '') + fmt(m.out) + L(' ›', '까지 ›')) + '</em>' : '<span class="fd">' + (m.early ? L('EARLY ', '조기 ') : '') + '↗ ' + H(fz.t || '--:--') + (apShort(fz) ? ' ' + H(apShort(fz)) : '') + '</span>') + '</button>' : '';
-      return '<div class="adtlr' + (S.pick === m.id ? ' on' : '') + '"><button type="button" class="adtln" data-adpick="' + H(m.id) + '" data-adtl="1">' + thumb(m) + '<span><b>' + H(m.nm) + '</b><small>' + VIS(m.vty) + ' · ' + (m.tbd ? 'TBD' : L(m.len + ' days', m.len + '일')) + '</small></span></button><div class="adtlt grid">' + bar + ap + '</div></div>';
-    }).join('');
+      const left = m.out < T0d;
+      return '<div class="adtlr' + (left ? ' gone' : '') + (S.pick === m.id ? ' on' : '') + '"><button type="button" class="adtln" data-adpick="' + H(m.id) + '" data-adtl="1">' + thumb(m) + '<span><b>' + H(m.nm) + '</b>' + (left ? '<small class="adgone">' + (m.early ? L('Left early · ', '조기 출국 · ') : L('Departed · ', '출국 · ')) + H(fmt(m.out)) + '</small>' : '<small>' + VIS(m.vty) + ' · ' + (m.tbd ? 'TBD' : L(m.len + ' days', m.len + '일')) + '</small>') + '</span></button><div class="adtlt grid">' + bar + ap + '</div></div>';
+    };
+    const body = live.map(rowH).join('') + (gone.length ?
+      '<div class="adtlr adtlfold' + (S.depOpen ? ' open' : '') + '"><button type="button" class="adtln" data-addep aria-expanded="' + !!S.depOpen + '"><i aria-hidden="true">›</i><span><b>' + L('Departed', '출국') + ' (' + gone.length + ')</b><small>' + L(S.depOpen ? 'click to fold' : 'click to show', S.depOpen ? '눌러서 접기' : '눌러서 보기') + '</small></span></button><div class="adtlt"><span class="adtlfn">' + gone.slice(0, 12).map(m => H(first1(m.nm)) + ' · ' + H(fmt(m.out))).join(' &nbsp;·&nbsp; ') + (gone.length > 12 ? ' …' : '') + '</span></div></div>' +
+      (S.depOpen ? gone.map(rowH).join('') : '') : '');
     const ti = ix(today()), nowL = ti >= 0 && ti < N ? '<i class="adtlnow" style="left:calc(var(--nw) + var(--dw) * ' + (ti + .5) + ' - 1px)"></i>' : '';
     /* 1.2.185 (user, 13 Nov 2026: "fix the bug on the red line. Make sure the dates aren't being covered"): the line labels sit
        in their own lane at the bottom of the (sticky) date header - they no longer cover a bar's flight times or the counts,
@@ -447,7 +456,7 @@
     return '<div class="adtlbar"><span class="adseg" role="group" aria-label="' + H(L('How much to show', '표시 기간')) + '">' + [1, 3, 6].map(k => '<button type="button" data-adtls="' + k + '" aria-pressed="' + (S.tls === k) + '">' + L(k + (k === 1 ? ' month' : ' months'), k + '개월') + '</button>').join('') + '</span>' +
       '<p class="adhint"><span><s></s>' + L('one bar per model: arrival → departure', '모델 한 명당 막대 하나: 도착 → 출국') + '</span><span><i style="background:#5B48C9"></i>' + L('appointment', '일정') + '</span><span>· ' + L('click a bar for flights and details · click a date to open that day', '막대를 누르면 항공·상세 · 날짜를 누르면 그날 일정') + '</span></p></div>' +
       '<div class="adtlw"><div class="adtl" style="--days:' + N + ';--dw:20px">' +
-        '<div class="adtlh"><div class="adtln">' + L(rows.length + ' models', '모델 ' + rows.length + '명') + '</div><div class="adtlt"><div class="adtlmo">' + mo + '</div><div class="adtlwk">' + wk + '</div><div class="adtldy">' + dy + '</div><div class="adtlmk">' + mkL + '</div></div></div>' +
+        '<div class="adtlh"><div class="adtln">' + L(live.length + ' models', '모델 ' + live.length + '명') + '</div><div class="adtlt"><div class="adtlmo">' + mo + '</div><div class="adtlwk">' + wk + '</div><div class="adtldy">' + dy + '</div><div class="adtlmk">' + mkL + '</div></div></div>' +
         (rows.length ? body : '<div class="adtlr"><div class="adtln"></div><div class="adtlt"><p class="adempty">' + L('Nobody in Korea in these months.', '이 기간에 한국에 있는 모델이 없습니다.') + '</p></div></div>') +
         '<div class="adtlc"><div class="adtln">' + L('In town', '체류') + '</div><div class="adtlt">' + cnt + '</div></div>' + ml + nowL + pinL + '</div></div>';
   }
@@ -623,15 +632,19 @@
     for(let i = 0; i < N; i++){ const d = addD(a, i);
       if(d.getDate() === 1 || i === 0) mo += '<span style="left:' + Math.round(i * pxd) + 'px">' + H(d.toLocaleDateString(loc(), {month: 'short'})) + '</span>';
       if(step === 1 || d.getDay() === 1) hd += '<span class="' + (same(d, T) ? 't' : '') + '" style="left:' + Math.round(i * pxd) + 'px;width:' + Math.round(step * pxd) + 'px">' + d.getDate() + '</span>'; }
-    const rows = all.filter(m => m.ind < z && m.out >= a).sort((p, q) => p.ind - q.ind);
-    const body = rows.map(m => { const l = Math.max(0, days(a, m.ind) * pxd), r = Math.min(W, (days(a, m.out) + 1) * pxd), w = Math.max(16, r - l), fut = m.ind > T;
+    const rows0 = all.filter(m => m.ind < z && m.out >= a).sort((p, q) => p.ind - q.ind);
+    /* 1.2.312: departed models fold into "Departed (N)" here too */
+    const goneP = rows0.filter(m => m.out < T).sort((p, q) => q.out - p.out), rows = rows0.filter(m => !(m.out < T)).concat(S.depOpen ? goneP : []);
+    const foldP = goneP.length ? '<div class="adphbr adphfold"><button type="button" class="adphbn" data-addep aria-expanded="' + !!S.depOpen + '">' + (S.depOpen ? '⌄ ' : '› ') + L('Departed', '출국') + ' (' + goneP.length + ')</button><div class="adphbt" style="width:' + W + 'px"></div></div>' : '';
+    let body = rows.map(m => { const l = Math.max(0, days(a, m.ind) * pxd), r = Math.min(W, (days(a, m.out) + 1) * pxd), w = Math.max(16, r - l), fut = m.ind > T;
       const lab = m.tbd ? L('→ TBD', '→ 미정') : '→ ' + fmt(m.out);
-      return '<div class="adphbr"><button type="button" class="adphbn" data-adpick="' + H(m.id) + '" data-adtl="1">' + H(first1(m.nm)) + '</button><div class="adphbt" style="width:' + W + 'px"><button type="button" class="adphb' + (fut ? ' fut' : '') + (m.tbd ? ' tbd' : '') + (S.pick === m.id ? ' on' : '') + '" data-adpick="' + H(m.id) + '" data-adtl="1" style="left:' + Math.round(l) + 'px;width:' + Math.round(w) + 'px" title="' + H(m.nm + ' · ' + fmt(m.ind) + ' → ' + (m.tbd ? 'TBD' : fmt(m.out))) + '">' + (w > 54 ? H(lab) : '') + '</button></div></div>'; }).join('');
+      return '<div class="adphbr"><button type="button" class="adphbn" data-adpick="' + H(m.id) + '" data-adtl="1">' + H(first1(m.nm)) + '</button><div class="adphbt" style="width:' + W + 'px"><button type="button" class="adphb' + (fut ? ' fut' : '') + (m.tbd ? ' tbd' : '') + (S.pick === m.id ? ' on' : '') + '" data-adpick="' + H(m.id) + '" data-adtl="1" style="left:' + Math.round(l) + 'px;width:' + Math.round(w) + 'px" title="' + H(m.nm + ' · ' + fmt(m.ind) + ' → ' + (m.tbd ? 'TBD' : fmt(m.out))) + '">' + (w > 54 ? H(lab) : '') + '</button></div></div>'; });
+    { const nLive = rows.length - (S.depOpen ? goneP.length : 0); body.splice(nLive, 0, foldP); }
     const tl = Math.round((days(a, T) + 0.5) * pxd);
     return '<div class="adphseg2" role="group">' + [[14, L('2 weeks', '2주')], [42, L('6 weeks', '6주')], [90, L('3 months', '3개월')]].map(([k, l]) => '<button type="button" data-adphr="' + k + '" aria-pressed="' + (R === k) + '">' + l + '</button>').join('') + '</div>' +
       '<div class="adphgw"><div class="adphg" style="width:' + (W + NW) + 'px;--nw:' + NW + 'px"><i class="adphnow" style="left:' + (NW + tl) + 'px"></i>' +
       '<div class="adphgh"><div class="adphbn"></div><div class="adphbt" style="width:' + W + 'px"><div class="adphmo">' + mo + '</div><div class="adphdd">' + hd + '</div></div></div>' +
-      (rows.length ? body : '<p class="adempty">' + L('Nobody in Korea in these weeks.', '이 기간에 한국에 있는 모델이 없습니다.') + '</p>') + '</div></div>' +
+      (rows.length || goneP.length ? body.join('') : '<p class="adempty">' + L('Nobody in Korea in these weeks.', '이 기간에 한국에 있는 모델이 없습니다.') + '</p>') + '</div></div>' +
       '<p class="adphleg"><span><i style="background:var(--acc)"></i>' + L('in Korea', '체류 중') + '</span><span><i style="background:#1F8A55"></i>' + L('still to come', '도착 예정') + '</span><span><i style="background:#E0A21B"></i>' + L('today', '오늘') + '</span><span>' + L('slide sideways for later dates', '옆으로 밀면 이후 날짜') + '</span></p>';
   }
   function phCal(all){
@@ -800,6 +813,7 @@
     if(q('[data-adbtoday]')){ const T = today(); S.by = T.getFullYear(); S.bm = T.getMonth() - 1; if(S.bm < 0){ S.bm = 11; S.by--; } S.tl0 = new Date(T.getFullYear(), T.getMonth(), 1); S.tlScroll = true;
       S.vy = T.getFullYear(); S.vm = T.getMonth(); if(S.view === 'day'){ S.vday = T; S.apt = null; } render(); return; }
     if((b = q('[data-adhome]'))){ S.home = b.dataset.adhome; S.tlScroll = S.home === 'tl'; keepView(); render(); return; }
+    if((b = q('[data-addep]'))){ S.depOpen = !S.depOpen; render(); return; }
     if((b = q('[data-adtls]'))){ S.tls = +b.dataset.adtls; S.tlScroll = true; keepView(); render(); return; }
     if((b = q('[data-adview]'))){ S.view = b.dataset.adview; S.apt = null; S.flt = null; if(S.view === 'ov') S.tlScroll = S.home === 'tl'; render(); return; }
     if(q('[data-adback]')){ S.view = S.view === 'day' ? 'month' : 'ov'; S.apt = null; if(S.view === 'ov') S.tlScroll = S.home === 'tl'; render(); return; }
@@ -1314,6 +1328,16 @@ body.adfull #pane-arrd .adbd{height:100%}
 .adtlr{border-bottom:1px solid var(--line);min-height:46px}
 .adtlr .adtln{display:flex;align-items:center;gap:8px;padding:5px 8px;border:0;border-right:1px solid var(--line);text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
 .adtlr .adtln:hover{background:var(--surf2,#f6f3f8)}
+.adtlr.gone .adtln .adthumb{filter:grayscale(1);opacity:.55}.adtlr.gone .adtln b{color:var(--faint)}.adtlr.gone .adtlb{opacity:.35;filter:grayscale(.7)}
+.adtlr .adtln small.adgone{display:inline-block;margin-top:2px;padding:1px 7px;border-radius:999px;background:#eeeaf0;color:#6b6271;font-weight:700;font-size:10.5px}
+.adtlfold{min-height:38px;background:var(--surf2,#faf8fb)}
+.adtlfold .adtln{background:var(--surf2,#faf8fb)!important}
+.adtlfold .adtln i{font-style:normal;font-size:15px;color:var(--faint);transition:transform .2s;display:inline-block;width:14px;text-align:center}
+.adtlfold.open .adtln i{transform:rotate(90deg)}
+.adtlfold .adtln b{font-size:12.5px}
+.adtlfold .adtlt{display:flex;align-items:center}
+.adtlfn{position:sticky;left:calc(var(--nw) + 10px);font-size:12px;color:var(--faint);white-space:nowrap;padding-left:10px}
+.adphfold .adphbn{color:var(--faint);font-weight:700}
 .adtlr .adtln .adthumb{width:28px;height:36px;border-radius:6px}.adtlr .adtln .adthumb i{font-size:13px}
 .adtlr .adtln b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adtlr .adtln small{display:block;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
