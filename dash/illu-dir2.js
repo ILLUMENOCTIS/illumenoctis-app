@@ -1347,7 +1347,7 @@
   let eatClick = 0;
   document.addEventListener('pointerdown', e => {
     if(!DV() || !D2.open || D2.closing || e.button !== 0 || !e.target.closest) return;
-    if(e.target.closest('.d2card, [role="dialog"], #ctmodal, #msgdock, #msgpanel, #d2toast, .bvcpick, #illuzoom')) return;
+    if(e.target.closest('.d2card, [role="dialog"], #ctmodal, #msgdock, #msgpanel, #d2toast, .bvcpick, #illuzoom, #vltray, #vltoast')) return;   // 1.2.316: the vote-link bar keeps the card open
     e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
     eatClick = Date.now(); closeCard();
   }, true);

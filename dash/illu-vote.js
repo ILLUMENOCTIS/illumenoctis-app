@@ -725,7 +725,7 @@
       (place ? '<p class="pnpl">' + H(place) + '</p>' : '') +
       (chips.length ? '<div class="pnchips">' + chips.map(t => '<span class="pnchip' + (nf(t) ? ' nf' : '') + '">' + H(t) + '</span>').join('') + '</div>' : '') + '</div>' +
       '<div class="pnms' + (ms.length > 6 ? ' seven' : '') + '">' + ms.map(([key, l, u]) => { const v = key === 'wt' ? wt : num(F[key]); return '<div' + (v == null ? ' class="no"' : '') + '><small>' + H(l) + '</small><b>' + (v == null ? '–' : H(v) + (u ? '<em>' + u + '</em>' : '')) + '</b></div>'; }).join('') + '</div>' +
-      (a.readNote || '');
+      '';   /* 1.2.316: the "agency page shows no more measurements" lines are gone (user, 2 Dec 2026) */
   }
   function statusSec(k, a, c, st, can, nm){
     const ask = MXASK === k ? '<div class="mxask"><p>' + H(__illuLH(k, 'Send ' + nm + ' to the Booking board without a vote? You will be in charge of her card.', nm + ' — 투표 없이 부킹 보드로 보낼까요? 이 카드는 내가 담당합니다.')) +
@@ -1086,8 +1086,8 @@
       (window.__illuSendBtn ? window.__illuSendBtn(k) : '') + '</div></div>' +
       '<div class="pnfg">' + cells + '</div>' + (editing ? '<div class="pnmomwrap">' + mb + '</div>' : '') +
       /* 1.2.262 (user: "I would actually prefer it to be somewhere on the sidepanel of the card"): choose her for sending */
-      (window.__illuSendRow ? window.__illuSendRow(k) : '') +
-      (a.readNote || '');
+      /* 1.2.316 (user, 2 Dec 2026: "take out this explanation and place the 'Add to Link' in that space") */
+      (window.__illuLinkRow ? window.__illuLinkRow(k) : '');
   }
   function pnMeas(k, a, c){
     const {f} = a.facts || factsOf(k);
@@ -1806,6 +1806,27 @@
     return d;
   }
   window.__illuVoteGal = GAL;
+  /* 1.2.316 (user, 2 Dec 2026, approved "Vote Link Demo"): what the KakaoTalk vote link carries for one model - the same
+     details the side panel shows (her booking card's figures win, as in the full-screen view), her folder for Book / Snaps /
+     Videos, and the agency's photos. illu-vlink.js sends this to the program, which makes the Dropbox copies and the link. */
+  window.__illuVLinkInfo = async k => {
+    const d = pubDetails(k) || {};
+    let i = {}, f = {}; try{ const x = factsOf(k); i = x.i || {}; f = x.f || {}; }catch(e){}
+    let bc = null; try{ bc = /^bid:/.test(k) ? BOOK.get(k.slice(4)) : (typeof bkForKey === 'function' ? bkForKey(k) : null); }catch(e){}
+    try{ if(bc && typeof bkFacts === 'function'){ const b = bkFacts(bc) || {}; for(const x of ['ht', 'bu', 'wa', 'hp', 'eu']) if(b[x] != null) f[x] = b[x]; } }catch(e){}
+    const num = v => v == null || v === '' || isNaN(+v) ? '' : Math.round(+v * 10) / 10;
+    const ii = info(k) || {}, h = hash(k), o = OPEN.get(h);
+    let nm = ''; try{ nm = String((bc && bc.nm) || ii.nm || i.nm || '').trim(); }catch(e){}
+    let a = []; const g = GAL.get(h); if(g && g.a && g.a.length) a = g.a.slice();
+    if(!a.length){
+      let href = d.pg || ''; if(!href && /^https?:/i.test(k)) href = k;
+      try{ if(href && window.illu && window.illu.modelPhotos){ const r = await window.illu.modelPhotos(href); if(r && !r.why) a = (r.photos || []).map(p => p && p.url || p).filter(u => /^https:\/\//i.test(u || '')); } }catch(e){}
+    }
+    let name = '', first = ''; try{ if(bc && typeof bvFolderName === 'function'){ name = bvFolderName(bc); first = String(bc.nm || '').trim(); } }catch(e){}
+    return {k, h, nm, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', pg: d.pg || '',
+      sent: o && o.by ? pname(o.by) : '', vote: !!o, name, first, a: [...new Set(a)].slice(0, 40)};
+  };
+  window.__illuVLinkPeople = () => { try{ return [...PEOPLE.keys()].filter(p => /^[0-9a-f-]{36}$/i.test(p) && !(typeof GONEID !== 'undefined' && GONEID.has(p))).map(p => [p, pname(p)]).filter(x => x[1]); }catch(e){ return []; } };
   function publishBoard(){
     if(ready !== 7 || !me()) return;
     try{ if(!SIGNED()) return; }catch(e){ return; }

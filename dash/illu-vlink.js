@@ -1,0 +1,117 @@
+/* ILLUMÉNOCTIS 1.2.316 - the KakaoTalk vote link (user, 2 Dec 2026, approved demo "Vote Link Demo":
+   "I want to send a link of a model card to show them the book/snaps/videos on the card ... and then make the vote",
+   "the option to send either 1 model or multiple", "take out this explanation and place the 'Add to Link' in that space").
+
+   One model:      the link button next to ♥ in her side panel copies "<name> (<agency>) - please vote" and the link.
+   Several models: "Add to link" in each one's side panel (where the "agency page shows no more measurements" line was);
+                   a bar at the bottom counts them - Copy link / Clear.
+   The program makes the link (main.js vlinkMake): 1400 px copies of her Book and Snaps and links to her videos in
+   Dropbox, and one small list file the phone page (illumenoctis-app/v/) reads. Looking uses no Supabase data; a vote is
+   one small save through illu_vote_put. The list of models waiting is kept on this computer until copied or cleared. */
+(function(){
+  'use strict';
+  const ko = () => { try{ return typeof LANG !== 'undefined' ? LANG === 'ko' : document.documentElement.lang === 'ko'; }catch(e){ return false; } };
+  const L = (en, k) => ko() ? k : en;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const LSK = 'illu.vlink.list';
+  let SEL = [];
+  try{ const v = JSON.parse(localStorage.getItem(LSK) || '[]'); if(Array.isArray(v)) SEL = v.filter(x => typeof x === 'string').slice(0, 20); }catch(e){}
+  const keep = () => { try{ localStorage.setItem(LSK, JSON.stringify(SEL)); }catch(e){} };
+  const canMake = () => !!(window.illu && window.illu.vlinkMake);
+  const LINKI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  let BUSY = false;
+
+  /* the button next to ♥ (replaces the switched-off "send her card" ✈, 1.2.271) */
+  window.__illuSendBtn = k => '<button type="button" class="pnfav pnvlink" data-vl1="' + E(k) + '" title="' + E(L('Copy a vote link for KakaoTalk', '카카오톡용 투표 링크 복사')) + '" aria-label="' + E(L('Copy a vote link for KakaoTalk', '카카오톡용 투표 링크 복사')) + '">' + LINKI + '</button>';
+  const rowInner = k => { const on = SEL.includes(k);
+    return '<button type="button" class="vladd' + (on ? ' on' : '') + '" data-vladd="' + E(k) + '" aria-pressed="' + on + '"><span class="vlbx">' + CHECK + '</span>' + E(on ? L('On the link', '링크에 담김') : L('Add to link', '링크에 담기')) + '</button>'; };
+  window.__illuLinkRow = k => '<div class="vlrow" data-vlrow="' + E(k) + '">' + rowInner(k) + '</div>';
+  window.__illuSendRow = () => '';
+
+  function toast(msg, kind, ms){
+    let t = document.getElementById('vltoast');
+    if(!t){ t = document.createElement('div'); t.id = 'vltoast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.className = kind || ''; t.textContent = msg; t.hidden = false;
+    clearTimeout(t.__t); if(ms !== 0) t.__t = setTimeout(() => { t.hidden = true; }, ms || 4000);
+  }
+  const nameOf = k => { try{ const i = window.__illuKInfo ? window.__illuKInfo(k) : null; if(i && i.nm) return i.nm; }catch(e){} try{ const c = /^bid:/.test(k) ? BOOK.get(k.slice(4)) : bkForKey(k); if(c && c.nm) return c.nm; }catch(e){} return ''; };
+
+  function paintBar(){
+    let b = document.getElementById('vltray');
+    if(!SEL.length){ if(b) b.hidden = true; return; }
+    if(!b){ b = document.createElement('div'); b.id = 'vltray'; document.body.appendChild(b); }
+    const names = SEL.map(nameOf).filter(Boolean);
+    b.innerHTML = '<span class="vltx"><b>' + E(L(SEL.length + (SEL.length === 1 ? ' model' : ' models') + ' on the link', '링크에 ' + SEL.length + '명')) + '</b>' + (names.length ? ' · ' + E(names.join(', ')) : '') + '</span>' +
+      '<button type="button" class="vlclr" data-vlclr>' + E(L('Clear', '비우기')) + '</button><button type="button" class="vlcp" data-vlcopy' + (BUSY ? ' disabled' : '') + '>' + LINKI + E(L('Copy link', '링크 복사')) + '</button>';
+    b.hidden = false;
+  }
+  function repaintRows(){ document.querySelectorAll('[data-vlrow]').forEach(r => { r.innerHTML = rowInner(r.dataset.vlrow); }); paintBar(); }
+
+  async function copyText(t){
+    try{ if(window.illu && window.illu.copyText){ await window.illu.copyText(t); return true; } }catch(e){}
+    try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
+    try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
+  }
+  async function make(keys){
+    if(BUSY) return;
+    if(!canMake()){ toast(L('Make the link on a computer with the program: it needs Dropbox.', '링크는 프로그램이 있는 컴퓨터에서 만드세요 (Dropbox가 필요합니다).'), 'warn', 6000); return; }
+    BUSY = true; paintBar();
+    toast(L('Making the link…', '링크를 만드는 중…'), '', 0);
+    let off = null;
+    try{
+      off = window.illu.onVlinkProgress && window.illu.onVlinkProgress(p => { if(p && p.all) toast(L('Preparing photos ' + p.done + ' / ' + p.all + '… (first time only for each model)', '사진 준비 중 ' + p.done + ' / ' + p.all + '… (모델마다 처음 한 번만)'), '', 0); });
+      const models = [];
+      for(const k of keys){ try{ const m = await window.__illuVLinkInfo(k); if(m && m.nm) models.push(m); }catch(e){} }
+      if(!models.length){ toast(L('Could not read these cards.', '카드를 읽을 수 없습니다.'), 'warn'); return; }
+      let me = ''; try{ me = ME || ''; }catch(e){}
+      const people = window.__illuVLinkPeople ? window.__illuVLinkPeople() : [];
+      const byn = (people.find(p => p[0] === me) || [])[1] || '';
+      const r = await window.illu.vlinkMake({models, people, by: me, byn});
+      if(!r || !r.ok){
+        const why = r && r.scope ? L('Dropbox does not yet allow this program to make share links (the "sharing" permission of the ILLUMENOCTIS MDI Dropbox app is off).', 'Dropbox에서 이 프로그램의 공유 링크 권한이 아직 꺼져 있습니다 (ILLUMENOCTIS MDI 앱의 sharing 권한).')
+          : r && r.need ? L('Connect Dropbox on this computer first (Settings › Dropbox).', '먼저 이 컴퓨터에서 Dropbox를 연결하세요 (설정 › Dropbox).')
+          : L('The link could not be made: ', '링크를 만들 수 없습니다: ') + ((r && r.why) || '?');
+        toast(why, 'warn', 12000); return;
+      }
+      const one = models.length === 1;
+      const msg = (one ? models[0].nm + (models[0].ag ? ' (' + models[0].ag + ')' : '') + L(' - please vote 🙏', ' - 투표 부탁드려요 🙏')
+        : L('Please vote on ' + models.length + ' models 🙏', models.length + '명 투표 부탁드려요 🙏') + '\n' + models.map(m => '· ' + m.nm + (m.ag ? ' (' + m.ag + ')' : '')).join('\n')) + '\n' + r.url;
+      let shared = false;
+      if(window.illu && window.illu.web && navigator.share){ try{ await navigator.share({text: msg}); shared = true; }catch(e){} }
+      const ok = shared || await copyText(msg);
+      if(keys === SEL){ SEL = []; keep(); repaintRows(); }
+      toast(ok ? (shared ? L('Shared.', '공유했습니다.') : L('✓ Copied - paste it in KakaoTalk', '✓ 복사됨 - 카카오톡에 붙여넣으세요')) : r.url, ok ? 'ok' : 'warn', ok ? 5000 : 20000);
+    }catch(e){ toast(L('The link could not be made: ', '링크를 만들 수 없습니다: ') + (e && e.message || e), 'warn', 10000); }
+    finally{ BUSY = false; try{ off && off(); }catch(e){} paintBar(); }
+  }
+
+  document.addEventListener('click', e => {
+    const t = e.target;
+    const one = t.closest && t.closest('[data-vl1]'); if(one){ e.preventDefault(); e.stopPropagation(); make([one.dataset.vl1]); return; }
+    const add = t.closest && t.closest('[data-vladd]');
+    if(add){ e.preventDefault(); e.stopPropagation(); const k = add.dataset.vladd; SEL = SEL.includes(k) ? SEL.filter(x => x !== k) : SEL.concat(k).slice(-20); keep(); repaintRows(); return; }
+    if(t.closest && t.closest('[data-vlclr]')){ SEL = []; keep(); repaintRows(); return; }
+    if(t.closest && t.closest('[data-vlcopy]')){ make(SEL); }
+  }, true);
+
+  const st = document.createElement('style'); st.id = 'illu-vlink-css';
+  st.textContent = `
+.pnvlink svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vlrow{margin:10px 0 2px}
+.vladd{display:flex;align-items:center;gap:8px;width:100%;border:1px dashed #cdb7c8;border-radius:10px;padding:7px 10px;background:transparent;font:600 12.5px/1.2 inherit;font-family:inherit;color:inherit;cursor:pointer;text-align:left}
+.vladd .vlbx{width:18px;height:18px;border-radius:5px;border:1.5px solid #b9a3b6;display:grid;place-items:center;flex:none}
+.vladd .vlbx svg{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.vladd.on{border-style:solid;border-color:#6d2561;background:rgba(109,37,97,.08)}
+.vladd.on .vlbx{background:#6d2561;border-color:#6d2561}.vladd.on .vlbx svg{opacity:1}
+#vltray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483000;max-width:min(680px,calc(100vw - 24px));background:#2b2230;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:8px;font:500 12.5px/1.3 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#vltray .vltx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vltray button{border:0;border-radius:8px;padding:7px 12px;font:700 12px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#vltray .vlcp{background:#fff;color:#2b2230}#vltray .vlcp:disabled{opacity:.5;cursor:default}#vltray .vlclr{background:transparent;color:#d9cfdd}
+#vltray svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#vltoast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:2147483001;max-width:min(560px,calc(100vw - 24px));background:#2b2230;color:#fff;border-radius:999px;padding:9px 16px;font:600 12.5px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
+#vltoast.ok{background:#2f6b3f}#vltoast.warn{background:#9a3412;border-radius:14px}
+`;
+  document.head.appendChild(st);
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintBar); else paintBar();
+})();
