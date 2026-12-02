@@ -33,7 +33,13 @@
 
   const TABS = [['b', L('Book', '북')], ['s', L('Snaps', '스냅')], ['v', L('Videos', '영상')], ['a', L('Agency', '에이전시')]];
   /* 1.2.319: photos carry a 300 px copy for the list and the strip ([id, key, thumb id, thumb key]) */
-  const items = (m, t) => t === 'a' ? (m.a || []).map(u => ({ u, t: u })) : t === 'v' ? (m.v || []).map(x => ({ u: du(x[0], x[1]), vid: true, n: x[2] || '' })) : (m[t] || []).map(x => ({ u: du(x[0], x[1]), t: x.length >= 4 ? du(x[2], x[3]) : du(x[0], x[1]) }));
+  /* 1.2.320 (user, 2 Dec 2026: "if the dropbox images/videos aren't available, the agency site photos are still available
+     correct?"): a photo or video that cannot be loaded drops out instead of showing a broken picture; when Dropbox
+     cannot be reached at all (two of its files fail before any loads), Book / Snaps / Videos are hidden and the agency's
+     photos show. An agency photo that fails drops out the same way. */
+  const BAD = new Set(); let DBX_OK = false, DBX_DOWN = false, dbxFails = 0;
+  const raw = (m, t) => t === 'a' ? (m.a || []).map(u => ({ u, t: u })) : t === 'v' ? (m.v || []).map(x => ({ u: du(x[0], x[1]), vid: true, n: x[2] || '' })) : (m[t] || []).map(x => ({ u: du(x[0], x[1]), t: x.length >= 4 ? du(x[2], x[3]) : du(x[0], x[1]) }));
+  const items = (m, t) => (t !== 'a' && DBX_DOWN) ? [] : raw(m, t).filter(x => !BAD.has(x.u)).map(x => (x.t && BAD.has(x.t)) ? Object.assign({}, x, { t: x.u }) : x);
   const tabsOf = m => TABS.filter(([t]) => items(m, t).length);
   const cover = m => { for (const t of ['b', 's', 'a']) { const x = items(m, t); if (x.length) return x[0].t || x[0].u; } return ''; };
 
@@ -214,6 +220,19 @@
       render();
     }
   }
+
+  let RT = 0;
+  const later = () => { clearTimeout(RT); RT = setTimeout(() => { const m = D && D.m[S.cur]; if (S.view === 'model' && m) { const n = items(m, S.tab).length; if (S.i >= n) S.i = Math.max(0, n - 1); } render(); }, 120); };
+  const isDbx = u => /^https:\/\/dl\.dropboxusercontent\.com\//.test(u || '');
+  app.addEventListener('error', e => {
+    const el = e.target; if (!el || !/^(IMG|VIDEO)$/.test(el.tagName)) return;
+    const u = el.getAttribute('src') || ''; if (!u || BAD.has(u)) return;
+    BAD.add(u);
+    if (isDbx(u) && !DBX_OK && ++dbxFails >= 2) DBX_DOWN = true;
+    later();
+  }, true);
+  app.addEventListener('load', e => { const el = e.target; if (el && el.tagName === 'IMG' && isDbx(el.getAttribute('src'))) DBX_OK = true; }, true);
+  app.addEventListener('loadeddata', e => { const el = e.target; if (el && el.tagName === 'VIDEO' && isDbx(el.getAttribute('src'))) DBX_OK = true; }, true);
 
   /* ---------- taps ---------- */
   function go(i) { S.cur = (i + D.m.length) % D.m.length; S.view = 'model'; S.tab = 'b'; S.i = 0; render(); window.scrollTo(0, 0); }
