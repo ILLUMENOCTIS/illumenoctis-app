@@ -76,3 +76,6 @@ button{font:inherit;color:inherit}
 .shb .x{display:block;margin:10px auto 0;border:0;background:none;color:var(--mut);font-size:13px;cursor:pointer}
 .saving{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));background:#2b2230;color:#fff;font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:999px;z-index:30}
 .saving.ok{background:var(--go)}.saving.bad{background:#9a3412}
+
+/* 1.2.320 view-only link */
+.vw.novote .info{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}

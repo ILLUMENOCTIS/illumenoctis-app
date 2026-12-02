@@ -66,6 +66,11 @@
   const votedOf = m => (PEND.has(m.h) ? PEND.get(m.h) : (MINE[m.h] && MINE[m.h].v)) || '';
   function list() {
     const n = D.m.filter(votedOf).length;
+    /* 1.2.320: a view-only link (for people outside the program) - her photos and details, nothing about the Team Vote */
+    if (D.view) return '<header class="lsh"><div class="br">ILLUMÉNOCTIS</div><h1>' + H(D.m.length + L(' models', '명')) + '</h1></header>' +
+      '<div class="lsb">' + D.m.map((m, i) => { const c = cover(m);
+        return '<button type="button" class="row" data-row="' + i + '">' + (c ? '<img class="im" src="' + H(c) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="im"></span>') +
+          '<span class="tx"><b>' + H(m.nm) + '</b><span>' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span></span><em class="tag w">›</em></button>'; }).join('') + '</div>';
     return '<header class="lsh"><div class="br">ILLUMÉNOCTIS</div><h1>' + H(L('Team Vote · ' + D.m.length + ' models', '팀 투표 · ' + D.m.length + '명')) + '</h1>' +
       '<p>' + H((ME && MYNAME ? L('Voting as ' + MYNAME + ' · ', MYNAME + '(으)로 투표 · ') : '') + L(n + ' of ' + D.m.length + ' voted', D.m.length + '명 중 ' + n + '명 투표')) + (D.byn ? H(L(' · sent by ' + D.byn, ' · 보낸 사람 ' + D.byn)) : '') + '</p>' +
       '<div class="prog"><i style="width:' + (100 * n / D.m.length) + '%"></i></div></header>' +
@@ -89,7 +94,7 @@
     const strip = it.length > 1 ? '<div class="strip" id="strip">' + it.map((x, j) => '<button type="button" class="' + (j === S.i ? 'on' : '') + (x.vid ? ' vd' : '') + '" data-th="' + j + '">' + (x.vid ? '▶' : '<img src="' + H(x.t || x.u) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">') + '</button>').join('') + '</div>' : '';
     const more = tot > it.length ? '<p class="more">' + H(L('The first ' + it.length + ' of ' + tot, '전체 ' + tot + '개 중 처음 ' + it.length + '개')) + '</p>' : '';
     const kv = [[L('Available', '가능'), m.av], [L('Stay', '체류'), m.stay], [L('Guarantee', '개런티'), m.gty]].filter(x => x[1]);
-    return '<div class="vw"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + '</div>' +
+    return '<div class="vw' + (D.view && !many ? ' novote' : '') + '"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + '</div>' +
       '<div class="tabs">' + tabs.map(([t, l]) => '<button type="button" data-tab="' + t + '" aria-pressed="' + (S.tab === t) + '">' + H(l) + '<s>' + ((m.n || {})[t] || items(m, t).length) + '</s></button>').join('') + '</div>' +
       pic + more + strip +
       '<div class="info"><span class="ag">' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span><h2>' + H(m.nm) + '</h2>' +
@@ -100,6 +105,7 @@
       voteBar(m, many) + '</div>';
   }
   function voteBar(m, many) {
+    if (D.view) return many ? '<div class="vote"><div class="in">' + (S.cur < D.m.length - 1 ? '<button type="button" class="nx" data-nx="1">' + H(L('Next model · ', '다음 모델 · ') + D.m[S.cur + 1].nm) + ' ›</button>' : '<button type="button" class="nx" data-go="list">' + H(L('Back to the list', '목록으로')) + ' ›</button>') + '</div></div>' : '';
     const nx = many ? (S.cur < D.m.length - 1 ? '<button type="button" class="nx" data-nx="1">' + H(L('Next model · ', '다음 모델 · ') + D.m[S.cur + 1].nm) + ' ›</button>' : '<button type="button" class="nx" data-go="list">' + H(L('Back to the list', '목록으로')) + ' ›</button>') : '';
     let inner;
     if (CLOSED[m.h]) inner = '<div class="done x">' + H(CLOSED[m.h]) + '</div>' + nx;

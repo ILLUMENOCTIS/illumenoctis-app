@@ -19,6 +19,7 @@
   const keep = () => { try{ localStorage.setItem(LSK, JSON.stringify(SEL)); }catch(e){} };
   const canMake = () => !!(window.illu && window.illu.vlinkMake);
   const LINKI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   let BUSY = false;
 
@@ -26,7 +27,7 @@
   /* 1.2.317 (user, 2 Dec 2026: "can we combine the two to be on the same row to conserve space?"): the link button sits at the
      end of the "Add to link" row instead of under the heart */
   window.__illuSendBtn = () => '';
-  const oneBtn = k => '<button type="button" class="vlone" data-vl1="' + E(k) + '" title="' + E(L('Copy a vote link for her alone', '이 모델만 투표 링크 복사')) + '" aria-label="' + E(L('Copy a vote link for her alone', '이 모델만 투표 링크 복사')) + '">' + LINKI + '</button>';
+  const oneBtn = k => '<button type="button" class="vlone" data-vl1="' + E(k) + '" title="' + E(L('Copy a link for her alone', '이 모델만 링크 복사')) + '" aria-label="' + E(L('Copy a link for her alone', '이 모델만 링크 복사')) + '">' + LINKI + '</button>';
   const rowInner = k => { const on = SEL.includes(k);
     return '<button type="button" class="vladd' + (on ? ' on' : '') + '" data-vladd="' + E(k) + '" aria-pressed="' + on + '"><span class="vlbx">' + CHECK + '</span>' + E(on ? L('On the link', '링크에 담김') : L('Add to link', '링크에 담기')) + '</button>' + oneBtn(k); };
   window.__illuLinkRow = k => '<div class="vlrow" data-vlrow="' + E(k) + '">' + rowInner(k) + '</div>';
@@ -46,9 +47,26 @@
     if(!b){ b = document.createElement('div'); b.id = 'vltray'; document.body.appendChild(b); }
     const names = SEL.map(nameOf).filter(Boolean);
     b.innerHTML = '<span class="vltx"><b>' + E(L(SEL.length + (SEL.length === 1 ? ' model' : ' models') + ' on the link', '링크에 ' + SEL.length + '명')) + '</b>' + (names.length ? ' · ' + E(names.join(', ')) : '') + '</span>' +
-      '<button type="button" class="vlclr" data-vlclr>' + E(L('Clear', '비우기')) + '</button><button type="button" class="vlcp" data-vlcopy' + (BUSY ? ' disabled' : '') + '>' + LINKI + E(L('Copy link', '링크 복사')) + '</button>';
+      '<button type="button" class="vlclr" data-vlclr>' + E(L('Clear', '비우기')) + '</button>' +
+      '<button type="button" class="vlcp vlview" data-vlcopy="view"' + (BUSY ? ' disabled' : '') + ' title="' + E(L('For anyone: photos and details only', '누구나: 사진과 정보만')) + '">' + EYE + E(L('View link', '보기 링크')) + '</button>' +
+      '<button type="button" class="vlcp" data-vlcopy="vote"' + (BUSY ? ' disabled' : '') + ' title="' + E(L('For the team: with Go / Pass', '팀용: 찬성/반대 포함')) + '">' + LINKI + E(L('Vote link', '투표 링크')) + '</button>';
     b.hidden = false;
   }
+  /* 1.2.320: the link button on her row asks which link - for the team (Go / Pass) or for anyone (photos only) */
+  let MENU = null;
+  function closeMenu(){ if(MENU){ MENU.remove(); MENU = null; } }
+  function openMenu(btn){
+    closeMenu();
+    const k = btn.dataset.vl1, r = btn.getBoundingClientRect();
+    MENU = document.createElement('div'); MENU.id = 'vlmenu'; MENU.setAttribute('role', 'menu');
+    MENU.innerHTML = '<button type="button" role="menuitem" data-vlpick="vote" data-k="' + E(k) + '">' + LINKI + '<span><b>' + E(L('Vote link', '투표 링크')) + '</b><small>' + E(L('For the team - with Go / Pass', '팀용 - 찬성/반대 포함')) + '</small></span></button>' +
+      '<button type="button" role="menuitem" data-vlpick="view" data-k="' + E(k) + '">' + EYE + '<span><b>' + E(L('View link', '보기 링크')) + '</b><small>' + E(L('For anyone - her photos and details only', '누구나 - 사진과 정보만')) + '</small></span></button>';
+    document.body.appendChild(MENU);
+    const w = MENU.offsetWidth, h = MENU.offsetHeight;
+    MENU.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+    MENU.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  }
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && MENU){ closeMenu(); e.stopPropagation(); } }, true);
   function repaintRows(){ document.querySelectorAll('[data-vlrow]').forEach(r => { r.innerHTML = rowInner(r.dataset.vlrow); }); paintBar(); }
 
   async function copyText(t){
@@ -56,7 +74,7 @@
     try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
     try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
   }
-  async function make(keys){
+  async function make(keys, view){
     if(BUSY) return;
     if(!canMake()){ toast(L('Make the link on a computer with the program: it needs Dropbox.', '링크는 프로그램이 있는 컴퓨터에서 만드세요 (Dropbox가 필요합니다).'), 'warn', 6000); return; }
     BUSY = true; paintBar();
@@ -77,7 +95,7 @@
       let me = ''; try{ me = ME || ''; }catch(e){}
       const people = window.__illuVLinkPeople ? window.__illuVLinkPeople() : [];
       const byn = (people.find(p => p[0] === me) || [])[1] || '';
-      const r = await window.illu.vlinkMake({models, people, by: me, byn});
+      const r = await window.illu.vlinkMake(view ? {models, view: true} : {models, people, by: me, byn});
       if(!r || !r.ok){
         const why = r && r.scope ? L('Dropbox does not yet allow this program to make share links (the "sharing" permission of the ILLUMENOCTIS MDI Dropbox app is off).', 'Dropbox에서 이 프로그램의 공유 링크 권한이 아직 꺼져 있습니다 (ILLUMENOCTIS MDI 앱의 sharing 권한).')
           : r && r.need ? L('Connect Dropbox on this computer first (Settings › Dropbox).', '먼저 이 컴퓨터에서 Dropbox를 연결하세요 (설정 › Dropbox).')
@@ -85,8 +103,10 @@
         toast(why, 'warn', 12000); return;
       }
       const one = models.length === 1;
-      const msg = (one ? models[0].nm + (models[0].ag ? ' (' + models[0].ag + ')' : '') + L(' - please vote 🙏', ' - 투표 부탁드려요 🙏')
-        : L('Please vote on ' + models.length + ' models 🙏', models.length + '명 투표 부탁드려요 🙏') + '\n' + models.map(m => '· ' + m.nm + (m.ag ? ' (' + m.ag + ')' : '')).join('\n')) + '\n' + r.url;
+      const nmag = m => m.nm + (m.ag ? ' (' + m.ag + ')' : '');
+      const msg = (view ? (one ? nmag(models[0]) : models.length + L(' models', '명') + '\n' + models.map(m => '· ' + nmag(m)).join('\n'))
+        : one ? nmag(models[0]) + L(' - please vote 🙏', ' - 투표 부탁드려요 🙏')
+        : L('Please vote on ' + models.length + ' models 🙏', models.length + '명 투표 부탁드려요 🙏') + '\n' + models.map(m => '· ' + nmag(m)).join('\n')) + '\n' + r.url;
       let shared = false;
       if(window.illu && window.illu.web && navigator.share){ try{ await navigator.share({text: msg}); shared = true; }catch(e){} }
       const ok = shared || await copyText(msg);
@@ -100,11 +120,15 @@
 
   document.addEventListener('click', e => {
     const t = e.target;
-    const one = t.closest && t.closest('[data-vl1]'); if(one){ e.preventDefault(); e.stopPropagation(); make([one.dataset.vl1]); return; }
+    const pick = t.closest && t.closest('[data-vlpick]');
+    if(pick){ e.preventDefault(); e.stopPropagation(); const k = pick.dataset.k, v = pick.dataset.vlpick === 'view'; closeMenu(); make([k], v); return; }
+    const one = t.closest && t.closest('[data-vl1]');
+    if(one){ e.preventDefault(); e.stopPropagation(); openMenu(one); return; }
+    if(MENU && !(t.closest && t.closest('#vlmenu'))) closeMenu();
     const add = t.closest && t.closest('[data-vladd]');
     if(add){ e.preventDefault(); e.stopPropagation(); const k = add.dataset.vladd; SEL = SEL.includes(k) ? SEL.filter(x => x !== k) : SEL.concat(k).slice(-20); keep(); repaintRows(); return; }
     if(t.closest && t.closest('[data-vlclr]')){ SEL = []; keep(); repaintRows(); return; }
-    if(t.closest && t.closest('[data-vlcopy]')){ make(SEL); }
+    const cp = t.closest && t.closest('[data-vlcopy]'); if(cp){ make(SEL, cp.dataset.vlcopy === 'view'); }
   }, true);
 
   const st = document.createElement('style'); st.id = 'illu-vlink-css';
@@ -124,6 +148,12 @@
 #vltray .vltx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #vltray button{border:0;border-radius:8px;padding:7px 12px;font:700 12px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #vltray .vlcp{background:#fff;color:#2b2230}#vltray .vlcp:disabled{opacity:.5;cursor:default}#vltray .vlclr{background:transparent;color:#d9cfdd}
+#vltray .vlview{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
+#vlmenu{position:fixed;z-index:2147483002;background:#fff;color:#2b2230;border:1px solid #e6e0ea;border-radius:12px;box-shadow:0 12px 32px rgba(40,20,50,.22);padding:5px;display:flex;flex-direction:column;min-width:250px}
+#vlmenu button{display:flex;gap:10px;align-items:center;border:0;background:none;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+#vlmenu button:hover,#vlmenu button:focus-visible{background:#f4e9f1}
+#vlmenu svg{width:18px;height:18px;flex:none;fill:none;stroke:#6d2561;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#vlmenu b{display:block;font:700 13px system-ui,sans-serif}#vlmenu small{display:block;font:500 11.5px system-ui,sans-serif;color:#857d8c}
 #vltray svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #vltoast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:2147483001;max-width:min(560px,calc(100vw - 24px));background:#2b2230;color:#fff;border-radius:999px;padding:9px 16px;font:600 12.5px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}
 #vltoast.ok{background:#2f6b3f}#vltoast.warn{background:#9a3412;border-radius:14px}
