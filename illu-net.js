@@ -1,4 +1,4 @@
-/* ILLUMÉNOCTIS 1.2.216 — download meter and brake (17 Nov 2026).
+/* ILLUMÉNOCTIS 1.2.216 (+1.2.315 month/day roll-over fix) — download meter and brake (17 Nov 2026).
    On 16 Nov the program used up the free Supabase download allowance (5 GB a month) in one working day and the
    service was blocked. Every request this computer makes to Supabase now goes through here:
    - it is counted (this computer, this billing month) so the usage status can show the team's total;
@@ -52,10 +52,15 @@ function brake(why) {
   try { console.warn('[illu] downloads paused:', why); } catch (e) {}
   tell();
 }
+/* 1.2.315 (2 Dec 2026): a computer left asleep across the 1st reported November's total as December's (the counters only
+   moved to the new month when something new was downloaded). The month and day now move on whenever they are read too. */
+function roll() {
+  const mk = monthKey(); if (mk !== S.month) { S.month = mk; S.bytes = +(LS.get('illu.net.' + mk) || 0); }
+  const dk = dayKey(); if (dk !== S.day) { S.day = dk; S.dayBytes = +(LS.get('illu.netday.' + dk) || 0); }
+}
 function add(n) {
   if (!(n > 0)) return;
-  const mk = monthKey(); if (mk !== S.month) { S.month = mk; S.bytes = 0; }
-  const dk = dayKey(); if (dk !== S.day) { S.day = dk; S.dayBytes = 0; }
+  roll();
   S.bytes += n; S.dayBytes += n; S.reqs++;
   const now = Date.now();
   S.win.push([now, n]);
@@ -89,6 +94,7 @@ async function counted(input, init) {
   return r;
 }
 function stats() {
+  roll();
   return { cid, month: S.month, monthEnd: cycleEnd().toISOString().slice(0, 10), bytes: S.bytes, dayBytes: S.dayBytes, hourBytes: hourBytes(),
     braked: S.braked, saver: S.saver, limit: LIMIT, brakeHour: BRAKE_HOUR, brakeDay: BRAKE_DAY, saverAt: SAVER_AT, cycleDay: cycleDay() };
 }

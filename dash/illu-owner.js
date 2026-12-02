@@ -105,7 +105,7 @@
   window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if(document.hidden) flush(); });
   window.__illuOwnFlush = flush;
   /* side panel (illu-vote.js calls this with the field and its value before and after) */
-  const GLAB = {gty: ['Guarantee', '개런티'], amt: ['Guarantee amount', '개런티 금액'], mode: ['Amount is for', '금액 기준'], cgm: ['Condition guarantee per month', '컨디션 개런티 (월)'], jobs: ['Condition jobs', '컨디션 잡 수'], days: ['Stay', '체류'], avf: ['Available', '가능'], age: ['Age', '나이'], mother: ['Mother agency', '마더 에이전시']};
+  const GLAB = {ht: ['Height', '신장'], bu: ['Bust', '가슴'], wa: ['Waist', '허리'], hp: ['Hips', '엉덩이'], eu: ['Shoe (EU)', '신발 (EU)'], gty: ['Guarantee', '개런티'], amt: ['Guarantee amount', '개런티 금액'], mode: ['Amount is for', '금액 기준'], cgm: ['Condition guarantee per month', '컨디션 개런티 (월)'], jobs: ['Condition jobs', '컨디션 잡 수'], days: ['Stay', '체류'], avf: ['Available', '가능'], age: ['Age', '나이'], mother: ['Mother agency', '마더 에이전시']};
   const GV = {net: 'Net', cond: 'Condition', no: 'None', term: 'Whole term', month: 'Per month'};
   window.__illuOwnNote = (k, f, a, b) => {
     const o = ownerOfKey(k); if(!o) return;

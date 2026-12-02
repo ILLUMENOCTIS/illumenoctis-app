@@ -1095,7 +1095,9 @@
     const g = F.g || '';
     /* 1.2.235 (user, 18 Nov 2026: "not able to edit/input the measurements in myself"): tap a figure to type the measurements;
        a typed figure is kept as a correction over what the agency published (the crawler never overwrites it) */
-    const canM = signedIn() && typeof mxSet === 'function' && /^https?:/i.test(k || '');
+    /* 1.2.315: where the figures shown are her booking card's (the full-screen view passes them in), editing saves to the card */
+    const toCard = !!(c && a.f);
+    const canM = signedIn() && ((typeof mxSet === 'function' && /^https?:/i.test(k || '')) || toCard);
     const cell = (lab, v, u) => (canM ? '<button type="button" class="pnmxc' + (v == null ? ' no' : '') + '" data-pnmx title="' + H(L('Tap to type the measurements', '눌러서 사이즈 입력')) + '">' : '<div' + (v == null ? ' class="no"' : '') + '>') +
       '<small>' + H(lab) + '</small><b>' + (v == null ? '–' : H(v)) + (v != null && u ? '<em>' + H(u) + '</em>' : '') + '</b>' + (canM ? '</button>' : '</div>');
     /* 1.2.140 (user, 11 Nov 2026: "I need a part to input the age on the cards (not just on the booking cards)"): Age sits
@@ -1110,9 +1112,10 @@
       '<div><button type="button" class="mxb" data-pnagex>' + L('Cancel', '취소') + '</button><button type="submit" class="mxb pri" data-pnageok>' + L('Save', '저장') + '</button></div></form>' : '';
     const nv = v => v == null || v === '' || isNaN(+v) ? '' : String(Math.round(+v * 10) / 10);
     const fld = (f, lab, v, ph) => '<label><span>' + lab + '</span><input data-mxin="mx-' + f + '" inputmode="decimal" placeholder="' + ph + '" value="' + H(nv(v)) + '"></label>';
-    const edM = MXMEAS === k && canM ? '<form class="pnaged pnmxed" data-pnmxf>' + fld('ht', L('Height', '신장'), F.ht, '178') + fld('bu', L('Bust', '가슴'), F.bu, '82') + fld('wa', L('Waist', '허리'), F.wa, '60') +
+    const edM = MXMEAS === k && canM ? '<form class="pnaged pnmxed" data-pnmxf' + (toCard ? ' data-pnmxbk' : '') + '>' + fld('ht', L('Height', '신장'), F.ht, '178') + fld('bu', L('Bust', '가슴'), F.bu, '82') + fld('wa', L('Waist', '허리'), F.wa, '60') +
       fld('hp', L('Hips', '엉덩이'), F.hp, '88') + fld('eu', L('Shoe', '신발'), F.eu, '39') +
-      '<p>' + L('Centimetres; shoe in EU size. What you type is kept over the agency’s figures; leave a box empty to use the agency’s figure.', '센티미터, 신발은 EU 사이즈. 입력한 값이 에이전시 수치보다 우선합니다. 비워 두면 에이전시 수치를 씁니다.') + '</p>' +
+      '<p>' + (toCard ? L('Centimetres; shoe in EU size. Saved on her booking card (the contract and visa use these); leave a box empty to use the agency’s figure.', '센티미터, 신발은 EU 사이즈. 부킹 카드에 저장됩니다 (계약서·비자에 쓰임). 비워 두면 에이전시 수치를 씁니다.')
+        : L('Centimetres; shoe in EU size. What you type is kept over the agency’s figures; leave a box empty to use the agency’s figure.', '센티미터, 신발은 EU 사이즈. 입력한 값이 에이전시 수치보다 우선합니다. 비워 두면 에이전시 수치를 씁니다.')) + '</p>' +
       '<div><button type="button" class="mxb" data-pnmxx>' + L('Cancel', '취소') + '</button><button type="submit" class="mxb pri" data-pnmxok>' + L('Save', '저장') + '</button></div></form>' : '';
     return '<div class="pnmr pnmr6">' + cell(L('Height', '신장'), uLen(F.ht, true), uL(true)) + cell(L('Bust', '가슴'), uLen(F.bu), uL()) + cell(L('Waist', '허리'), uLen(F.wa), uL()) +
       cell(L('Hips', '엉덩이'), uLen(F.hp), uL()) + cell(L('Shoe', '신발'), uShoe(F.eu, F.us, g), uS()) + ageCell + '</div>' + ed + edM;
@@ -1443,6 +1446,26 @@
     if(d.pnmx != null){ MXMEAS = MXMEAS === k ? '' : k; changed(); setTimeout(() => { const i = document.querySelector('[data-mxin="mx-ht"]'); if(i) try{ i.focus(); i.select(); }catch(er){} }, 30); return; }
     if(d.pnmxx != null){ MXMEAS = ''; changed(); return; }
     if(d.pnmxok != null){
+      /* 1.2.315 (user, 2 Dec 2026: "i tried editing from here, but it wasn't saving and it reverted back to its original
+         input"): with a booking card, the figures shown are the booking card's own (the card, contract and visa read them),
+         so what is typed goes onto the booking card - before, it went to the Directory's correction underneath and the
+         booking card's figures kept showing. An empty box clears the card's figure, so the agency's shows again. */
+      let bc = null; if(box.querySelector('form[data-pnmxbk]')) try{ bc = /^bid:/.test(k) ? BOOK.get(k.slice(4)) : bkForKey(k); }catch(er){}
+      if(bc){
+        let ch = false;
+        for(const f of ['ht', 'bu', 'wa', 'hp', 'eu']){
+          const raw = String((box.querySelector('[data-mxin="mx-' + f + '"]') || {}).value || '').trim().replace(',', '.');
+          const n = raw === '' ? null : parseFloat(raw);
+          const now = bc[f] == null || bc[f] === '' || isNaN(parseFloat(bc[f])) ? null : Math.round(parseFloat(bc[f]) * 10) / 10;
+          const want = n == null || isNaN(n) ? null : Math.round(n * 10) / 10;
+          if(want === now) continue;
+          try{ window.__illuOwnNote && window.__illuOwnNote(k, f, now == null ? '' : String(now), want == null ? '' : String(want)); }catch(er){}
+          bc[f] = want == null ? '' : want; ch = true;
+          if(f === 'eu' && want != null) bc.us = '';   /* the US size is worked out from the new EU size */
+        }
+        if(ch) saveBook(bc.id, true);
+        MXMEAS = ''; changed(); try{ window.__illuRefreshCards && window.__illuRefreshCards(); }catch(err){} return;
+      }
       for(const f of ['ht', 'bu', 'wa', 'hp', 'eu']){
         const raw = String((box.querySelector('[data-mxin="mx-' + f + '"]') || {}).value || '').trim().replace(',', '.');
         const n = raw === '' ? null : parseFloat(raw);
