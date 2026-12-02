@@ -220,7 +220,7 @@
     if(!P) return;
     const all = stays();
     const note = S.tab === 'notes';
-    const h = '<div class="adph"><button type="button" class="adtob" data-adgo>' + L('Open the board →', '보드 열기 →') + '</button></div>' +
+    const h = '<div class="adgorow"><button type="button" class="adtob" data-adgo>' + L('Open the board →', '보드 열기 →') + '</button></div>' +
       '<div class="adcal' + (S.pick ? ' focus' : '') + '">' + miniCal(all) + panelSum(all) + '</div>' +
       '<div class="adtabs" role="tablist"><button type="button" role="tab" data-adtab="log" aria-selected="' + !note + '">' + L('Arrival/Departure', '입국/출국') + '</button><button type="button" role="tab" data-adtab="notes" aria-selected="' + note + '">' + L('Notes', '메모') + '</button></div>' +
       (note ? '<div class="adnotesp"></div>' : '<div class="adlist">' + groups(all, row) + '</div>');
@@ -933,7 +933,9 @@ body.adon #rail > :not(#adpanel):not(.lnote){display:none!important}
 body.adon #rail .lnote{display:none}
 #adpanel .adnotesp .lnote{display:flex!important}
 #adpanel{display:flex;flex-direction:column;font-family:var(--sans,Inter,system-ui,sans-serif);color:var(--ink);min-height:0}
-.adph{display:flex;justify-content:flex-end;padding:8px 12px 0}
+/* 1.2.313 (user, 2 Dec 2026: "the arrival departure is cut off"): this row shared the class .adph with the phone board, whose later rule
+   (no side padding, 2 px at the top) stretched the button edge to edge under the drawer's tabs */
+.adgorow{display:flex;justify-content:flex-end;padding:10px 12px 2px}
 .adtob,.adopen{height:30px;border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));background:var(--wash,#f4ecf2);color:var(--acc);border-radius:999px;padding:0 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .adtob:hover,.adopen:hover{background:var(--acc);color:#fff}
 .adopen{border-radius:9px;height:34px;width:100%}
