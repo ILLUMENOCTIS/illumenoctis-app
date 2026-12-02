@@ -61,9 +61,16 @@
     if(!canMake()){ toast(L('Make the link on a computer with the program: it needs Dropbox.', '링크는 프로그램이 있는 컴퓨터에서 만드세요 (Dropbox가 필요합니다).'), 'warn', 6000); return; }
     BUSY = true; paintBar();
     toast(L('Making the link…', '링크를 만드는 중…'), '', 0);
-    let off = null;
+    let off = null, keepOn = false;
     try{
-      off = window.illu.onVlinkProgress && window.illu.onVlinkProgress(p => { if(p && p.all) toast(L('Preparing photos ' + p.done + ' / ' + p.all + '… (first time only for each model)', '사진 준비 중 ' + p.done + ' / ' + p.all + '… (모델마다 처음 한 번만)'), '', 0); });
+      /* 1.2.318: the link is copied once each model's first photos are ready; the rest keep coming in the background */
+      let copied = false;
+      off = window.illu.onVlinkProgress && window.illu.onVlinkProgress(p => {
+        if(!p || !p.all) return;
+        if(p.end){ toast(L('✓ All photos are on the link', '✓ 모든 사진이 링크에 담겼습니다'), 'ok', 4000); try{ off && off(); }catch(e){} return; }
+        if(p.bg){ if(copied) toast(L('✓ Copied - the rest of the photos are being added: ' + p.done + ' / ' + p.all, '✓ 복사됨 - 나머지 사진 추가 중: ' + p.done + ' / ' + p.all), 'ok', 0); return; }
+        toast(L('Preparing the first photos ' + p.done + ' / ' + p.all + '…', '첫 사진 준비 중 ' + p.done + ' / ' + p.all + '…'), '', 0);
+      });
       const models = [];
       for(const k of keys){ try{ const m = await window.__illuVLinkInfo(k); if(m && m.nm) models.push(m); }catch(e){} }
       if(!models.length){ toast(L('Could not read these cards.', '카드를 읽을 수 없습니다.'), 'warn'); return; }
@@ -84,9 +91,11 @@
       if(window.illu && window.illu.web && navigator.share){ try{ await navigator.share({text: msg}); shared = true; }catch(e){} }
       const ok = shared || await copyText(msg);
       if(keys === SEL){ SEL = []; keep(); repaintRows(); }
-      toast(ok ? (shared ? L('Shared.', '공유했습니다.') : L('✓ Copied - paste it in KakaoTalk', '✓ 복사됨 - 카카오톡에 붙여넣으세요')) : r.url, ok ? 'ok' : 'warn', ok ? 5000 : 20000);
+      copied = true;
+      toast(ok ? (shared ? L('Shared.', '공유했습니다.') : L('✓ Copied - paste it in KakaoTalk', '✓ 복사됨 - 카카오톡에 붙여넣으세요') + (r.more ? L(' (more photos are still being added)', ' (사진을 계속 추가하는 중)') : '')) : r.url, ok ? 'ok' : 'warn', ok ? (r.more ? 0 : 5000) : 20000);
+      if(r.more) keepOn = true;
     }catch(e){ toast(L('The link could not be made: ', '링크를 만들 수 없습니다: ') + (e && e.message || e), 'warn', 10000); }
-    finally{ BUSY = false; try{ off && off(); }catch(e){} paintBar(); }
+    finally{ BUSY = false; if(!keepOn){ try{ off && off(); }catch(e){} } paintBar(); }
   }
 
   document.addEventListener('click', e => {
