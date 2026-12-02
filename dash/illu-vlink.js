@@ -97,7 +97,7 @@
       const byn = (people.find(p => p[0] === me) || [])[1] || '';
       const r = await window.illu.vlinkMake(view ? {models, view: true} : {models, people, by: me, byn});
       if(!r || !r.ok){
-        const why = r && r.scope ? L('Dropbox does not yet allow this program to make share links (the "sharing" permission of the ILLUMENOCTIS MDI Dropbox app is off).', 'Dropbox에서 이 프로그램의 공유 링크 권한이 아직 꺼져 있습니다 (ILLUMENOCTIS MDI 앱의 sharing 권한).')
+        const why = r && r.scope ? L('Dropbox does not allow share links yet: turn on "sharing.write" for the ILLUMENOCTIS MDI app (Dropbox App Console › Permissions), then reconnect Dropbox in Settings.', 'Dropbox 공유 링크 권한이 아직 없습니다: ILLUMENOCTIS MDI 앱의 sharing.write를 켠 뒤 (Dropbox App Console › Permissions), 설정에서 Dropbox를 다시 연결하세요.')
           : r && r.need ? L('Connect Dropbox on this computer first (Settings › Dropbox).', '먼저 이 컴퓨터에서 Dropbox를 연결하세요 (설정 › Dropbox).')
           : L('The link could not be made: ', '링크를 만들 수 없습니다: ') + ((r && r.why) || '?');
         toast(why, 'warn', 12000); return;
