@@ -372,7 +372,17 @@
      and then the card stayed dark although the picture was there. Every 1.5 s any finished picture is shown. */
   setInterval(() => {
     document.querySelectorAll('.litpic:not(.gotimg) img.agimg').forEach(im => {
-      if(im.complete && im.naturalWidth > 1){ const c = im.closest('.litpic'); if(c){ c.classList.add('gotimg'); c.classList.remove('imgfail'); } }
+      if(im.complete && im.naturalWidth > 1){ const c = im.closest('.litpic'); if(c){ c.classList.add('gotimg'); c.classList.remove('imgfail'); } return; }
+      /* 1.2.317 (user, 2 Dec 2026: Oleksandra's card "is glitching"): a card photo on screen that has not arrived after 12 s
+         (her saved copy was asked for and never answered) counts as failed - the card falls back to her agency photo, or
+         stops shimmering - instead of shimmering for ever */
+      if(im.complete || im.closest('.litpic.imgfail')) return;
+      const r = im.getBoundingClientRect(); if(!r.width || r.bottom < 0 || r.top > innerHeight) return;
+      const src = im.getAttribute('src') || '';
+      if(im.dataset.waitSrc !== src){ im.dataset.waitSrc = src; im.dataset.waitAt = String(Date.now()); return; }
+      if(Date.now() - +im.dataset.waitAt < 12000) return;
+      im.dataset.waitAt = String(Date.now() + 1e9);
+      try{ im.dispatchEvent(new Event('error')); }catch(e){}
     });
   }, 1500);
   /* a check-up note every minute while pictures are on screen (docs diag/<id>): what the photo

@@ -4910,6 +4910,9 @@ function blobFallbackSrc(key){
   let u = '';
   try{ const P = window.__illuPhoto; const pm = P && P.PMAIN && P.PMAIN.get(key); u = (pm && pm.u) || (P && P.PLINK && P.PLINK.get(key)) || ''; }catch(e){}
   try{ if(!u){ const f = litFacts({key}); if(f && f.photo && !/\/images\/[^\/]+\.(png|svg|gif)(\?|$)|logo|placeholder|no[-_ ]?image/i.test(f.photo)) u = f.photo; } }catch(e){}
+  /* 1.2.317 (user, 2 Dec 2026: Oleksandra's card "is glitching" - its saved photo is gone and the card kept shimmering):
+     her agency photos gathered for the Team Vote */
+  try{ if(!u && window.__illuVoteFirstPhoto) u = window.__illuVoteFirstPhoto(key) || ''; }catch(e){}
   return u;
 }
 document.addEventListener('error', e => {

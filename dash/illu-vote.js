@@ -1826,6 +1826,7 @@
     return {k, h, nm, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', pg: d.pg || '',
       sent: o && o.by ? pname(o.by) : '', vote: !!o, name, first, a: [...new Set(a)].slice(0, 40)};
   };
+  window.__illuVoteFirstPhoto = k => { try{ const g = GAL.get(hash(k)); const a = (g && g.a) || []; return a.find(u => /^https?:/i.test(u || '')) || ''; }catch(e){ return ''; } };
   window.__illuVLinkPeople = () => { try{ return [...PEOPLE.keys()].filter(p => /^[0-9a-f-]{36}$/i.test(p) && !(typeof GONEID !== 'undefined' && GONEID.has(p))).map(p => [p, pname(p)]).filter(x => x[1]); }catch(e){ return []; } };
   function publishBoard(){
     if(ready !== 7 || !me()) return;
