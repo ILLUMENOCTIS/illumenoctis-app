@@ -65,6 +65,18 @@
      the one before are fetched while the current one is looked at, so ‹ › show them at once (kept in memory only) */
   const WARM = new Map();
   window.__illuWarm = urls => { for(const u of urls){ if(!u || WARM.has(u) || /^video:|\.(mp4|mov|webm)(\?|$)/i.test(u)) continue; const im = new Image(); im.decoding = 'async'; im.src = u; WARM.set(u, im); while(WARM.size > 12) WARM.delete(WARM.keys().next().value); } };
+  /* 1.2.317: an iPhone 4K HDR video is turned into a playable copy the first time (main.js viewVideo) - say so while it is made */
+  function vidWait(vid){
+    let lab = box.querySelector('.fvvload');
+    if(!lab){ lab = document.createElement('div'); lab.className = 'fvvload'; lab.setAttribute('role', 'status'); box.querySelector('.fvstage').appendChild(lab); }
+    const ko = (() => { try{ return LANG === 'ko'; }catch(e){ return false; } })();
+    const src = vid.getAttribute('src');
+    lab.textContent = ko ? '영상 불러오는 중…' : 'Loading the video…'; lab.hidden = false;
+    clearTimeout(vidWait.t); vidWait.t = setTimeout(() => { if(vid.getAttribute('src') === src && vid.readyState < 2) lab.textContent = ko ? '이 컴퓨터에서 재생되도록 영상을 변환하는 중… (처음 한 번만, 1분 정도)' : 'Preparing this video so it plays on this computer… (first time only, about a minute)'; }, 2500);
+    const end = bad => { if(vid.getAttribute('src') !== src) return; clearTimeout(vidWait.t); if(bad){ lab.textContent = ko ? '이 영상은 재생할 수 없습니다.' : 'This video could not be played.'; } else lab.hidden = true; };
+    vid.addEventListener('loadeddata', () => end(false), {once: true});
+    vid.addEventListener('error', () => end(true), {once: true});
+  }
   function draw(){
     if(!S) return;
     const n = S.photos.length;
@@ -72,8 +84,8 @@
     const isV = u => !!(S.vid && S.vid.has(u));
     const cur = S.photos[S.i];
     let vid = box.querySelector('.fvvid');
-    if(n && isV(cur)){ if(!vid){ vid = document.createElement('video'); vid.className = 'fvvid'; vid.controls = true; vid.playsInline = true; /* 1.2.259: no video-only full screen - the view's own (with its arrows) */ try{ vid.disablePictureInPicture = true; }catch(e){} vid.addEventListener('dblclick', ev => { ev.preventDefault(); ev.stopPropagation(); try{ if(document.fullscreenElement) document.exitFullscreen(); else box.requestFullscreen(); }catch(x){} }); box.querySelector('.fvstage').appendChild(vid); } if(vid.getAttribute('src') !== cur) vid.src = cur; vid.hidden = false; img.hidden = true; }
-    else { if(vid){ try{ vid.pause(); }catch(e){} vid.hidden = true; vid.removeAttribute('src'); } img.hidden = false; if(n) img.src = big(cur); }
+    if(n && isV(cur)){ if(!vid){ vid = document.createElement('video'); vid.className = 'fvvid'; vid.controls = true; vid.playsInline = true; /* 1.2.259: no video-only full screen - the view's own (with its arrows) */ try{ vid.disablePictureInPicture = true; }catch(e){} vid.addEventListener('dblclick', ev => { ev.preventDefault(); ev.stopPropagation(); try{ if(document.fullscreenElement) document.exitFullscreen(); else box.requestFullscreen(); }catch(x){} }); box.querySelector('.fvstage').appendChild(vid); } if(vid.getAttribute('src') !== cur){ vid.src = cur; vidWait(vid); } vid.hidden = false; img.hidden = true; }
+    else { if(vid){ try{ vid.pause(); }catch(e){} vid.hidden = true; vid.removeAttribute('src'); } { const lab = box.querySelector('.fvvload'); if(lab) lab.hidden = true; } img.hidden = false; if(n) img.src = big(cur); }
     paintTabs();
     img.alt = S.name || '';
     box.querySelector('.fvnm').textContent = S.name || '';
@@ -504,6 +516,7 @@
 #illufv .fvtabs button[aria-pressed="true"]{background:#fff;color:#1B1724}
 #illufv .fvtabs s{text-decoration:none;opacity:.7;font-size:11px;margin-left:2px}
 #illufv .fvvid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#illufv .fvvload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;max-width:min(460px,80%);text-align:center;color:#fff;background:rgba(30,20,35,.85);padding:12px 18px;border-radius:12px;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none}
 #illufv .fvt.vid span{display:grid;place-items:center;width:100%;height:100%;color:#fff;font-size:18px;background:#2a2230}
 #illufv .fvx{position:absolute;right:18px;top:14px;z-index:3;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:22px;line-height:1;cursor:pointer}
 #illufv:not(.fvnoside) .fvx{background:var(--surf2,#F1EDF4);color:var(--ink,#1B1724)}

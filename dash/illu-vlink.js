@@ -1,4 +1,4 @@
-/* ILLUMÉNOCTIS 1.2.316 - the KakaoTalk vote link (user, 2 Dec 2026, approved demo "Vote Link Demo":
+/* ILLUMÉNOCTIS 1.2.316 (+1.2.317 one row) - the KakaoTalk vote link (user, 2 Dec 2026, approved demo "Vote Link Demo":
    "I want to send a link of a model card to show them the book/snaps/videos on the card ... and then make the vote",
    "the option to send either 1 model or multiple", "take out this explanation and place the 'Add to Link' in that space").
 
@@ -23,9 +23,12 @@
   let BUSY = false;
 
   /* the button next to ♥ (replaces the switched-off "send her card" ✈, 1.2.271) */
-  window.__illuSendBtn = k => '<button type="button" class="pnfav pnvlink" data-vl1="' + E(k) + '" title="' + E(L('Copy a vote link for KakaoTalk', '카카오톡용 투표 링크 복사')) + '" aria-label="' + E(L('Copy a vote link for KakaoTalk', '카카오톡용 투표 링크 복사')) + '">' + LINKI + '</button>';
+  /* 1.2.317 (user, 2 Dec 2026: "can we combine the two to be on the same row to conserve space?"): the link button sits at the
+     end of the "Add to link" row instead of under the heart */
+  window.__illuSendBtn = () => '';
+  const oneBtn = k => '<button type="button" class="vlone" data-vl1="' + E(k) + '" title="' + E(L('Copy a vote link for her alone', '이 모델만 투표 링크 복사')) + '" aria-label="' + E(L('Copy a vote link for her alone', '이 모델만 투표 링크 복사')) + '">' + LINKI + '</button>';
   const rowInner = k => { const on = SEL.includes(k);
-    return '<button type="button" class="vladd' + (on ? ' on' : '') + '" data-vladd="' + E(k) + '" aria-pressed="' + on + '"><span class="vlbx">' + CHECK + '</span>' + E(on ? L('On the link', '링크에 담김') : L('Add to link', '링크에 담기')) + '</button>'; };
+    return '<button type="button" class="vladd' + (on ? ' on' : '') + '" data-vladd="' + E(k) + '" aria-pressed="' + on + '"><span class="vlbx">' + CHECK + '</span>' + E(on ? L('On the link', '링크에 담김') : L('Add to link', '링크에 담기')) + '</button>' + oneBtn(k); };
   window.__illuLinkRow = k => '<div class="vlrow" data-vlrow="' + E(k) + '">' + rowInner(k) + '</div>';
   window.__illuSendRow = () => '';
 
@@ -98,7 +101,11 @@
   const st = document.createElement('style'); st.id = 'illu-vlink-css';
   st.textContent = `
 .pnvlink svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.vlrow{margin:10px 0 2px}
+.vlrow{margin:10px 0 2px;display:flex;gap:6px;align-items:stretch}
+.vlrow .vladd{flex:1;min-width:0}
+.vlone{flex:none;width:36px;border:1px solid #e3d9e6;border-radius:10px;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;padding:0}
+.vlone:hover{border-color:#6d2561;color:#6d2561}
+.vlone svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .vladd{display:flex;align-items:center;gap:8px;width:100%;border:1px dashed #cdb7c8;border-radius:10px;padding:7px 10px;background:transparent;font:600 12.5px/1.2 inherit;font-family:inherit;color:inherit;cursor:pointer;text-align:left}
 .vladd .vlbx{width:18px;height:18px;border-radius:5px;border:1.5px solid #b9a3b6;display:grid;place-items:center;flex:none}
 .vladd .vlbx svg{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
