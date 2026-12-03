@@ -1796,6 +1796,7 @@
     if(!gty && p.gty){ gty = p.gty; if(p.amt && (gty === 'net' || gty === 'cond')) amt = short(p.amt) + (gty === 'cond' || p.per === 'month' ? L('/mo', '/월') : ''); }
     if(!av) av = p.avf || ''; if(!stay) stay = p.avd || '';
     if(GN[gty]) put('gty', (amt ? amt + ' · ' : '') + GN[gty]);
+    if(GN[gty]){ put('gt', GN[gty]); put('ga', amt); }   /* 1.2.321: the link page shows the amount and the type apart */
     put('av', av); if(stay) put('stay', /^\d+$/.test(String(stay).trim()) ? stay + ' days' : stay);
     if(bc){
       const cap = x => String(x || '').trim().replace(/(^|[\s\-\/(,])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
@@ -1823,7 +1824,7 @@
       try{ if(href && window.illu && window.illu.modelPhotos){ const r = await window.illu.modelPhotos(href); if(r && !r.why) a = (r.photos || []).map(p => p && p.url || p).filter(u => /^https:\/\//i.test(u || '')); } }catch(e){}
     }
     let name = '', first = ''; try{ if(bc && typeof bvFolderName === 'function'){ name = bvFolderName(bc); first = String(bc.nm || '').trim(); } }catch(e){}
-    return {k, h, nm, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', pg: d.pg || '',
+    return {k, h, nm, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', gt: d.gt || '', ga: d.ga || '', exp: d.exp || '', ctry: (() => { try{ const l = bc && typeof beenList === 'function' ? beenList(bc) : []; if(l.length) return l.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(', '); }catch(e){} return d.ctry || ''; })(), nat: d.nat || '', pg: d.pg || '',
       sent: o && o.by ? pname(o.by) : '', vote: !!o, name, first, a: [...new Set(a)].slice(0, 40)};
   };
   window.__illuVoteFirstPhoto = k => { try{ const g = GAL.get(hash(k)); const a = (g && g.a) || []; return a.find(u => /^https?:/i.test(u || '')) || ''; }catch(e){ return ''; } };
