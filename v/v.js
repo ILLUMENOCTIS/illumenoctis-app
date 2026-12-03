@@ -99,13 +99,21 @@
         (it.length > 1 ? '<button type="button" class="ar l" data-ar="-1" aria-label="' + H(L('Previous', '이전')) + '">‹</button><button type="button" class="ar r" data-ar="1" aria-label="' + H(L('Next', '다음')) + '">›</button>' : '') + '</div>';
     const strip = it.length > 1 ? '<div class="strip" id="strip">' + it.map((x, j) => '<button type="button" class="' + (j === S.i ? 'on' : '') + (x.vid ? ' vd' : '') + '" data-th="' + j + '">' + (x.vid ? '▶' : '<img src="' + H(x.t || x.u) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">') + '</button>').join('') + '</div>' : '';
     const more = tot > it.length ? '<p class="more">' + H(L('The first ' + it.length + ' of ' + tot, '전체 ' + tot + '개 중 처음 ' + it.length + '개')) + '</p>' : '';
-    const kv = [[L('Available', '가능'), m.av], [L('Stay', '체류'), m.stay], [L('Guarantee', '개런티'), m.gty]].filter(x => x[1]);
+    /* 1.2.321 (user, 3 Dec 2026: "it's missing ... date of availability, guarantee amount (type of Guarantee), years of experience,
+       experience in other countries"): every detail has its box, "Not set" when the card has nothing yet. A view link (for people
+       outside the team) leaves the guarantee out. */
+    const NS = L('Not set', '미입력');
+    const box = (l, v, sub, wide) => '<div class="' + (wide ? 'w' : '') + (v ? '' : ' no') + '"><small>' + H(l) + '</small><b>' + H(v || NS) + '</b>' + (sub ? '<i>' + H(sub) + '</i>' : '') + '</div>';
+    const gAmt = m.ga || (m.gt ? '' : String(m.gty || '').split(' · ')[0]), gTyp = m.gt || (String(m.gty || '').split(' · ')[1] || '');
+    const dt = '<div class="dt">' + box(L('Available from', '가능 시작'), m.av) + box(L('Stay', '체류'), m.stay) +
+      (D.view ? '' : box(L('Guarantee', '개런티'), gAmt || gTyp, gAmt ? gTyp : '')) + box(L('Experience', '경력'), m.exp, '', D.view) +
+      box(L('Countries worked in', '활동 국가'), m.ctry, '', true) + '</div>';
     return '<div class="vw' + (D.view && !many ? ' novote' : '') + '"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + '</div>' +
       '<div class="tabs">' + tabs.map(([t, l]) => '<button type="button" data-tab="' + t + '" aria-pressed="' + (S.tab === t) + '">' + H(l) + '<s>' + ((m.n || {})[t] || items(m, t).length) + '</s></button>').join('') + '</div>' +
       pic + more + strip +
-      '<div class="info"><span class="ag">' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span><h2>' + H(m.nm) + '</h2>' +
+      '<div class="info"><span class="ag">' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span><h2>' + H(m.nm) + '</h2>' + (m.nat ? '<p class="nat">' + H(m.nat) + '</p>' : '') +
       '<div class="meas">' + cell(L('HEIGHT', '신장'), f[0]) + cell(L('BUST', '가슴'), f[1]) + cell(L('WAIST', '허리'), f[2]) + cell(L('HIPS', '엉덩이'), f[3]) + cell(L('SHOE', '신발'), f[4]) + cell(L('AGE', '나이'), m.age) + '</div>' +
-      kv.map(([l, v]) => '<p class="kv">' + H(l) + ' <b>' + H(v) + '</b></p>').join('') +
+      dt +
       (m.sent ? '<p class="kv">' + H(L('Sent to the Team Vote by ', '팀 투표에 올린 사람: ')) + '<b>' + H(m.sent) + '</b></p>' : '') +
       (m.pg ? '<p class="kv"><a href="' + H(m.pg) + '" target="_blank" rel="noopener noreferrer">' + H(L('Agency page ↗', '에이전시 페이지 ↗')) + '</a></p>' : '') + '</div>' +
       voteBar(m, many) + '</div>';
