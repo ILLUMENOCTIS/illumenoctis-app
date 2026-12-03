@@ -94,7 +94,7 @@
     const f = m.f || [];
     const cell = (l, v) => '<div><small>' + H(l) + '</small>' + H(v === '' || v == null ? '–' : v) + '</div>';
     const pic = !cur ? '<div class="pic"><p class="none">' + H(L('No photos yet', '아직 사진이 없습니다')) + '</p></div>'
-      : '<div class="pic" id="pic"><span class="n">' + (S.i + 1) + ' / ' + it.length + '</span>' +
+      : '<div class="pic" id="pic"><span class="n">' + (S.i + 1) + ' / ' + it.length + '</span><button type="button" class="fsb" data-fs aria-label="' + H(L('Full screen', '전체 화면')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>' +
         (cur.vid ? '<video controls playsinline preload="metadata" src="' + H(cur.u) + '"></video>' : '<img src="' + H(cur.u) + '" alt="" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"' + (cur.t && cur.t !== cur.u ? ' style="background:#000 url(&quot;' + H(cur.t) + '&quot;) center/contain no-repeat"' : '') + '>') +
         (it.length > 1 ? '<button type="button" class="ar l" data-ar="-1" aria-label="' + H(L('Previous', '이전')) + '">‹</button><button type="button" class="ar r" data-ar="1" aria-label="' + H(L('Next', '다음')) + '">›</button>' : '') + '</div>';
     const strip = it.length > 1 ? '<div class="strip" id="strip">' + it.map((x, j) => '<button type="button" class="' + (j === S.i ? 'on' : '') + (x.vid ? ' vd' : '') + '" data-th="' + j + '">' + (x.vid ? '▶' : '<img src="' + H(x.t || x.u) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">') + '</button>').join('') + '</div>' : '';
@@ -252,6 +252,7 @@
     if (c('[data-nx]')) return go(S.cur + 1);
     if (c('[data-tab]')) { S.tab = c('[data-tab]').dataset.tab; S.i = 0; return render(); }
     if (c('[data-ar]')) return step(+c('[data-ar]').dataset.ar);
+    if (c('[data-fs]') || (c('#pic img') && !c('.ar'))) return fsOpen();
     if (c('[data-th]')) { S.i = +c('[data-th]').dataset.th; return render(); }
     if (c('[data-v]')) return cast(c('[data-v]').dataset.v);
     if (c('[data-undo]')) return cast('');
@@ -263,9 +264,71 @@
   let tx = null;
   app.addEventListener('touchstart', e => { if (e.target.closest('#pic') && e.touches.length === 1) tx = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
   app.addEventListener('touchend', e => { if (!tx) return; const d = e.changedTouches[0].clientX - tx[0], dy = e.changedTouches[0].clientY - tx[1]; tx = null; if (Math.abs(d) > 45 && Math.abs(d) > Math.abs(dy)) step(d < 0 ? 1 : -1); }, { passive: true });
-  document.addEventListener('keydown', e => { if (S.view !== 'model' || S.sheet) return; if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); });
+  document.addEventListener('keydown', e => { if (FS || S.view !== 'model' || S.sheet) return; if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); });
   /* a vote waiting to be saved goes out when the page is left */
   document.addEventListener('visibilitychange', () => { if (document.hidden && PEND.size) { clearTimeout(PT); flush(); } });
   window.addEventListener('hashchange', () => location.reload());
+  /* ---------- 1.2.322 full screen (user, 3 Dec 2026: "fully expand on the slideshow to view the images/videos better") ----------
+     Tap the photo or ⤢: her photos and videos fill the screen on black. Swipe or ‹ › to move, pinch or double-tap to zoom a photo
+     (drag to look around), swipe down or ✕ to close. A layer over the page, so it works on iPhones too. */
+  let FS = null;
+  function fsOpen() {
+    const m = D && D.m[S.cur]; if (!m) return; const it = items(m, S.tab); if (!it.length) return;
+    try { const v = app.querySelector('.pic video'); if (v) v.pause(); } catch (e) {}
+    FS = document.createElement('div'); FS.className = 'fs'; FS.setAttribute('role', 'dialog'); FS.setAttribute('aria-label', L('Full screen', '전체 화면'));
+    document.body.appendChild(FS); document.documentElement.classList.add('fson'); fsPaint();
+  }
+  function fsClose() { if (!FS) return; FS.remove(); FS = null; document.documentElement.classList.remove('fson'); render(); }
+  let Z = { s: 1, x: 0, y: 0 };
+  function fsPaint() {
+    const m = D.m[S.cur], it = items(m, S.tab), n = it.length; if (S.i >= n) S.i = 0; const x = it[S.i]; Z = { s: 1, x: 0, y: 0 };
+    FS.innerHTML = '<div class="fst"><span>' + H(m.nm) + ' · ' + (S.i + 1) + ' / ' + n + '</span><button type="button" data-fsx aria-label="' + H(L('Close', '닫기')) + '">✕</button></div>' +
+      '<div class="fsm" id="fsm">' + (x.vid ? '<video controls playsinline autoplay src="' + H(x.u) + '"></video>' : '<img id="fsi" src="' + H(x.u) + '" alt="" draggable="false" referrerpolicy="no-referrer"' + (x.t && x.t !== x.u ? ' style="background:url(&quot;' + H(x.t) + '&quot;) center/contain no-repeat"' : '') + '>') + '</div>' +
+      (n > 1 ? '<button type="button" class="fsa l" data-fsd="-1" aria-label="' + H(L('Previous', '이전')) + '">‹</button><button type="button" class="fsa r" data-fsd="1" aria-label="' + H(L('Next', '다음')) + '">›</button>' : '');
+    for (const j of [S.i + 1, S.i - 1]) { const y = it[(j + n) % n]; if (y && !y.vid) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.src = y.u; } }
+  }
+  function fsStep(d) { const n = items(D.m[S.cur], S.tab).length; if (n < 2) return; S.i = (S.i + d + n) % n; fsPaint(); }
+  function zApply(anim) { const im = FS && FS.querySelector('#fsi'); if (!im) return; im.style.transition = anim ? 'transform .2s' : 'none'; im.style.transform = 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.s + ')'; }
+  function zClamp() { const im = FS && FS.querySelector('#fsi'); if (!im) return; if (Z.s <= 1.02) { Z = { s: 1, x: 0, y: 0 }; return; } const w = im.clientWidth * (Z.s - 1) / 2, h = im.clientHeight * (Z.s - 1) / 2; Z.x = Math.max(-w, Math.min(w, Z.x)); Z.y = Math.max(-h, Math.min(h, Z.y)); }
+  document.addEventListener('click', e => {
+    if (!FS || !FS.contains(e.target)) return; const c = s => e.target.closest(s);
+    if (c('[data-fsx]')) return fsClose();
+    if (c('[data-fsd]')) return fsStep(+c('[data-fsd]').dataset.fsd);
+  });
+  let lastTap = 0, g = null, lastTouch = 0;
+  document.addEventListener('touchstart', e => {
+    if (FS) lastTouch = Date.now();
+    if (FS && e.touches.length === 1 && e.target.closest('[data-fsd],[data-fsx]')) { g = { k: 'btn', b: e.target.closest('[data-fsd],[data-fsx]'), x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() }; return; }
+    if (!FS || !e.target.closest('#fsm')) return; const t = e.touches;
+    if (t.length === 2) { g = { k: 'pinch', d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), s: Z.s }; return; }
+    if (t.length === 1) g = { k: Z.s > 1 ? 'pan' : 'swipe', x: t[0].clientX, y: t[0].clientY, zx: Z.x, zy: Z.y, at: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!FS || !g) return; const t = e.touches;
+    if (g.k === 'pinch' && t.length === 2) { e.preventDefault(); Z.s = Math.max(1, Math.min(5, g.s * Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) / g.d)); zApply(); }
+    else if (g.k === 'pan' && t.length === 1) { e.preventDefault(); Z.x = g.zx + t[0].clientX - g.x; Z.y = g.zy + t[0].clientY - g.y; zClamp(); zApply(); }
+    else if (g.k === 'swipe' && t.length === 1) { const dy = t[0].clientY - g.y; const m = FS.querySelector('#fsm'); if (dy > 0 && Math.abs(dy) > Math.abs(t[0].clientX - g.x) && m) { e.preventDefault(); m.style.transform = 'translateY(' + dy + 'px)'; FS.style.background = 'rgba(0,0,0,' + Math.max(.35, 1 - dy / 500) + ')'; } }
+  }, { passive: false });
+  document.addEventListener('touchend', e => {
+    if (!FS || !g) return; const k = g.k, c = e.changedTouches[0];
+    if (k === 'pinch') { if (e.touches.length === 0) { zClamp(); zApply(true); g = null; } return; }
+    /* the buttons act on the touch itself, so a tap right after a swipe is never lost */
+    if (k === 'btn') { const bt = g.b, g0x = g.x, g0y = g.y; g = null; if (Math.hypot(c.clientX - g0x, c.clientY - g0y) < 20) { e.preventDefault(); if (bt.matches('[data-fsx]')) fsClose(); else fsStep(+bt.dataset.fsd); } return; }
+    const dx = c.clientX - g.x, dy = c.clientY - g.y, quick = Date.now() - g.at < 300; g = null;
+    const m = FS.querySelector('#fsm'); if (m) m.style.transform = ''; FS.style.background = '';
+    if (k === 'swipe') {
+      if (dy > 110 && Math.abs(dy) > Math.abs(dx)) return fsClose();
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) return fsStep(dx < 0 ? 1 : -1);
+    }
+    if (quick && Math.abs(dx) < 10 && Math.abs(dy) < 10 && FS.querySelector('#fsi')) {
+      const now = Date.now();
+      if (now - lastTap < 300) { lastTap = 0; if (Z.s > 1) Z = { s: 1, x: 0, y: 0 }; else { const im = FS.querySelector('#fsi'), r = im.getBoundingClientRect(); Z.s = 2.5; Z.x = (r.left + r.width / 2 - c.clientX) * 1.5; Z.y = (r.top + r.height / 2 - c.clientY) * 1.5; zClamp(); } zApply(true); }
+      else lastTap = now;
+    }
+  }, { passive: false });
+  /* a computer: wheel to zoom, keys to move */
+  document.addEventListener('wheel', e => { if (!FS || !e.target.closest('#fsi')) return; e.preventDefault(); Z.s = Math.max(1, Math.min(5, Z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); zClamp(); zApply(); }, { passive: false });
+  document.addEventListener('dblclick', e => { if (!FS || !e.target.closest('#fsi') || Date.now() - lastTouch < 1000) return; Z = Z.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.5, x: 0, y: 0 }; zApply(true); });
+  document.addEventListener('keydown', e => { if (!FS) return; if (e.key === 'Escape') fsClose(); else if (e.key === 'ArrowRight') fsStep(1); else if (e.key === 'ArrowLeft') fsStep(-1); });
   boot();
 })();
