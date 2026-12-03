@@ -1792,7 +1792,7 @@
     const GN = {no: 'No Guarantee', cond: 'Condition Guarantee', net: 'Net Guarantee'};
     const short = v => { const n = +String(v || '').replace(/[^\d]/g, ''); return n ? '₩' + n.toLocaleString('en-US') : ''; };   // 1.2.218 (user): the whole amount, 2,000,000 not 2M, in every language
     let gty = '', amt = '', av = '', stay = '';
-    if(bc){ gty = bc.gty || ''; if(gty === 'net' && bc.ctguar) amt = short(bc.ctguar) + (bc.ctgmode === 'month' ? L('/mo', '/월') : ''); if(gty === 'cond' && bc.ctgm) amt = short(bc.ctgm) + L('/mo', '/월'); av = bc.avf || ''; stay = bc.avd || ''; }
+    if(bc){ gty = bc.gty || ''; if(gty === 'net' && bc.ctguar) amt = short(bc.ctguar) + (bc.ctgmode === 'month' ? L('/mo', '/월') : ''); if(gty === 'cond' && bc.ctgm) amt = short(bc.ctgm) + L('/mo', '/월'); av = bc.avf || ''; stay = String(bc.ctdays || bc.avd || '').trim(); }   /* 1.2.321: the panel's Stay box saves ctdays */
     if(!gty && p.gty){ gty = p.gty; if(p.amt && (gty === 'net' || gty === 'cond')) amt = short(p.amt) + (gty === 'cond' || p.per === 'month' ? L('/mo', '/월') : ''); }
     if(!av) av = p.avf || ''; if(!stay) stay = p.avd || '';
     if(GN[gty]) put('gty', (amt ? amt + ' · ' : '') + GN[gty]);
