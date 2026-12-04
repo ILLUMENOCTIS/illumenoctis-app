@@ -3184,7 +3184,7 @@ p.pnag{cursor:default}
 /* 1.2.148: the photo frame fills the card's photo area (position:relative here left it 0 px high, so every photo on My / Member Favorites, Team Vote and Today was dark) */.ivcw .uc .ucph,.uc .ucimg > .ucph.d2t{position:absolute;inset:0;height:auto}.uc .ucimg{position:relative}.uc .ucimg > .ucph:has(> .ivmat){position:absolute;inset:0;height:auto}.uc .ucimg,.uc .ucimg .ivstrip,.uc .ucimg .litpic[data-pic]{cursor:pointer}/* 11 Nov 2026: her Book photo fills the whole photo area - it sat inside the agency photo's box, 0 px high when that photo fails */.uc .ucimg .ivmat{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;z-index:1;pointer-events:none;background:#1b1724}
 .ivcw .uc .ucov .ucag,.ivcw .uc .ucov .ucmx{display:none}
 /* 1.2.132 (user): cards keep one size, so zooming out shows more of them and zooming in fewer - about 5 a row at 100% */
-.ivgrid,.ivgrid.ivtv,.ivgrid.tight,.ivtoday .ivgrid.tight{grid-template-columns:repeat(auto-fill,minmax(var(--ivcw,240px),1fr));gap:14px}
+.ivgrid,.ivgrid.ivtv,.ivgrid.tight,.ivtoday .ivgrid.tight{grid-template-columns:repeat(auto-fill,var(--ivcw,240px));gap:14px}
 @media (max-width:620px){.ivgrid,.ivgrid.ivtv,.ivgrid.tight,.ivtoday .ivgrid.tight{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media (max-width:620px){.ivdet{padding:7px 7px 8px;gap:5px}.ivdkv>div{padding:4px 6px}.ivdkv b{font-size:11.5px}.ivdkv .sub{font-size:10px}.ivdms{font-size:11.5px}.ivdms i{margin:0 1px}}
 .ivdet{padding:8px 9px 9px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
@@ -3397,7 +3397,12 @@ html[data-theme="dim"] .ivdst.email,html[data-theme="dark"] .ivdst.email{backgro
   const zRead = () => { try{ if(window.illu && window.illu.zoom) window.illu.zoom(null).then(v => { if(v && Math.abs(v - ZF) > 0.001){ ZF = v; fitGrids(); } }).catch(() => {}); }catch(e){} };
   function fitGrids(){
     for(const g of document.querySelectorAll('.ivgrid')){
-      const w = g.clientWidth; if(!w) continue;
+      /* 1.2.321 (user, 4 Dec 2026: "tie breaker board is also glitching" - the cards jumped between 5 and 4 a row every second):
+         the page's scrollbar came and went with the card size, and each time it took or gave back its width the row lost or
+         gained a card. The width is now measured as if the scrollbar were always there, and the cards keep a fixed size
+         (no stretching), so the scrollbar can no longer change how many fit. */
+      const sb = Math.max(0, innerWidth - document.documentElement.clientWidth);
+      const w = g.clientWidth - (sb ? 0 : 18); if(w <= 0) continue;
       /* 1.2.301: the card zoom over the cards (Ctrl +/− or Ctrl + wheel, as in the Directory) makes them bigger or smaller */
       let pz = 1; try{ pz = parseFloat(getComputedStyle(document.body).getPropertyValue('--pz')) || 1; }catch(e){}
       const cw = Math.max(110, Math.floor((w * ZF - 4 * 14) / 5 * pz));
