@@ -116,6 +116,13 @@
         catch(e){ st.contacts = {error: String(e && e.message || e).slice(0, 120)}; }
       }
     }
+    /* 1.2.323 (user, 4 Dec 2026 - Freyja: "crawl these pages and add to the directory now"): boards written for this agency since
+       the program started (crawlb/<id>) are taken in before reading - before, only the copy loaded at sign-in was used, so a
+       board list given by hand was ignored until the program was restarted */
+    try{ const cb = await read('crawlb/' + a.id);
+      if(cb && Array.isArray(cb.boards)){ if(!Array.isArray(a.boards)) a.boards = [];
+        for(const nb of cb.boards){ if(!nb || !nb.u || !Array.isArray(nb.m)) continue; const b = Object.assign({p: ''}, nb, {crawled: true}); const i = a.boards.findIndex(o => o.u === nb.u); if(i >= 0) a.boards[i] = b; else a.boards.push(b); }
+        window.__illuAGv = (window.__illuAGv || 0) + 1; } }catch(e){}
     let boards = a.boards.filter(boardWanted);
     const brk = boards.filter(broken);
     /* no boards, or the stored links are broken: find the boards on the agency's own site */
