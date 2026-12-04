@@ -1111,7 +1111,9 @@
       '<p>' + __illuLH(k, 'With a date of birth the age works itself out. The same age is on her booking card, contract and visa.', '생년월일을 넣으면 나이가 자동으로 계산됩니다. 부킹 카드·계약서·비자에도 같은 나이가 들어갑니다.') + '</p>' +
       '<div><button type="button" class="mxb" data-pnagex>' + L('Cancel', '취소') + '</button><button type="submit" class="mxb pri" data-pnageok>' + L('Save', '저장') + '</button></div></form>' : '';
     const nv = v => v == null || v === '' || isNaN(+v) ? '' : String(Math.round(+v * 10) / 10);
-    const fld = (f, lab, v, ph) => '<label><span>' + lab + '</span><input data-mxin="mx-' + f + '" inputmode="decimal" placeholder="' + ph + '" value="' + H(nv(v)) + '"></label>';
+    /* 1.2.324 (user, 4 Dec 2026: "I want it to be empty if there are no measurements instead of putting example measurements up"):
+       a box with no figure is left empty - no grey example figures */
+    const fld = (f, lab, v) => '<label><span>' + lab + '</span><input data-mxin="mx-' + f + '" inputmode="decimal" value="' + H(nv(v)) + '"></label>';
     const edM = MXMEAS === k && canM ? '<form class="pnaged pnmxed" data-pnmxf' + (toCard ? ' data-pnmxbk' : '') + '>' + fld('ht', L('Height', '신장'), F.ht, '178') + fld('bu', L('Bust', '가슴'), F.bu, '82') + fld('wa', L('Waist', '허리'), F.wa, '60') +
       fld('hp', L('Hips', '엉덩이'), F.hp, '88') + fld('eu', L('Shoe', '신발'), F.eu, '39') +
       '<p>' + (toCard ? L('Centimetres; shoe in EU size. Saved on her booking card (the contract and visa use these); leave a box empty to use the agency’s figure.', '센티미터, 신발은 EU 사이즈. 부킹 카드에 저장됩니다 (계약서·비자에 쓰임). 비워 두면 에이전시 수치를 씁니다.')
