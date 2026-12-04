@@ -2089,7 +2089,11 @@
     const sp = x => new Set(String(x || '').split(',').filter(Boolean));
     RC.st = {round: (d && +d.round) || 1, seen: sp(d && d.seen), known: sp(d && d.known), shown: (d && Array.isArray(d.shown)) ? d.shown : [], hist: (d && Array.isArray(d.hist)) ? d.hist.filter(Array.isArray) : [], fresh: !d,
       /* 1.2.149: New faces & Development picks, newest last (fingerprints), and every model this person's list already knew */
-      nfh: (d && Array.isArray(d.nfh)) ? d.nfh.map(x => String(x || '').split(',').filter(Boolean)).filter(x => x.length) : [], nfk: sp(d && d.nfk)};
+      nfh: (d && Array.isArray(d.nfh)) ? d.nfh.map(x => String(x || '').split(',').filter(Boolean)).filter(x => x.length) : [], nfk: sp(d && d.nfk),
+      /* 1.2.325: this person's round through the whole list - every model drawn since the round began (a first load takes the
+         draws already kept) */
+      cyc: d && typeof d.cyc === 'string' ? sp(d.cyc) : null, cycN: (d && +d.cycN) || 1};
+    if(!RC.st.cyc){ RC.st.cyc = new Set(); RC.st.nfh.forEach(pg => pg.forEach(f => RC.st.cyc.add(f))); }
     return RC.st;
   }
   /* one write at a time, and always the newest state (quick Refresh clicks must not land out of order) */
@@ -2099,7 +2103,7 @@
     if(rcSaving){ rcAgain = true; return; }
     rcSaving = true;
     try{ do{ rcAgain = false;
-      try{ await DB.doc('recs/p-' + ME).set({round: st.round, seen: [...st.seen].join(','), known: [...st.known].join(','), shown: (RC.sets && RC.sets.length ? RC.sets[RC.sets.length - 1] : RC.shown.map(m => m.key)), hist: RC.sets || [], nfh: (st.nfh || []).map(x => x.join(',')), nfk: [...(st.nfk || [])].join(','), at: new Date().toISOString()}); }catch(e){}
+      try{ await DB.doc('recs/p-' + ME).set({round: st.round, seen: [...st.seen].join(','), known: [...st.known].join(','), shown: (RC.sets && RC.sets.length ? RC.sets[RC.sets.length - 1] : RC.shown.map(m => m.key)), hist: RC.sets || [], nfh: (st.nfh || []).map(x => x.join(',')), nfk: [...(st.nfk || [])].join(','), cyc: [...(st.cyc || [])].join(','), cycN: st.cycN || 1, at: new Date().toISOString()}); }catch(e){}
     }while(rcAgain); }finally{ rcSaving = false; }
   }
   /* Filters on Suggestiones (user, 2026-11-05: "apply a filter on the top bar when we go to the
@@ -2255,22 +2259,38 @@
     const st = RC.st; if(!st) return 0;
     const fs = recoSig(), all = nfPool();
     all.forEach(m => { if(!m.fp) m.fp = fp(m.key); });
-    const had = new Set(); (st.nfh || []).forEach(pg => pg.forEach(f => had.add(f)));
-    const ok = m => !had.has(m.fp) && (RC.nfSub === 'both' || m.t === RC.nfSub) && (!recoActive(fs) || recoOk(m, fs));
-    const seed = String(ME || 'anyone') + ':nf:' + ((st.nfh || []).length + 1);
+    /* 1.2.325 (user, 4 Dec 2026: "I am seeing a lot of the same models that have already been liked, and/or sent to vote ... I want
+       to be able to go through all the models before seeing the same models again ... Make sure this is the case for all USERS"):
+       each person goes round the whole list once before anything comes back. A model is out of this person's round once it has
+       been drawn for them (all of this round's draws, not only the last 40), or once it is liked by them, sent to the Team Vote
+       (open or decided) or has a booking card. Only when every model has been gone through does a new round start, in a new
+       random order; then liked and voted models can come back. */
+    if(!st.cyc) st.cyc = new Set();
+    const acted = m => { try{ const mk = window.__illuCardMarks ? window.__illuCardMarks(m.key) : null; if(mk && (mk.fav || mk.vote)) return true; }catch(e){}
+      try{ if(typeof inBooking === 'function' && inBooking(m.key)) return true; }catch(e){} return false; };
+    const inSub = m => (RC.nfSub === 'both' || m.t === RC.nfSub) && (!recoActive(fs) || recoOk(m, fs));
+    let ok = m => !st.cyc.has(m.fp) && !acted(m) && inSub(m);
+    if(!all.some(ok)){
+      /* nothing left in this round on the whole list: a new round */
+      if(!recoActive(fs) && RC.nfSub === 'both'){ st.cyc = new Set(); st.cycN = (st.cycN || 1) + 1; ok = m => inSub(m); }
+      /* only the filtered / New faces / Development part is gone through: models from it again, the ones not liked or voted first */
+      else { const rest = all.filter(m => inSub(m) && !acted(m)); ok = rest.length ? (m => inSub(m) && !acted(m)) : inSub; }
+    }
+    const seed = String(ME || 'anyone') + ':nf:' + (st.cycN || 1) + ':' + ((st.nfh || []).length + 1);
     const cand = all.filter(ok).sort((p, q) => rkey(seed, p.key) - rkey(seed, q.key));
     const fresh = st.nfk && st.nfk.size ? cand.filter(m => !st.nfk.has(m.fp)) : [];
     const fs2 = new Set(fresh.map(m => m.fp));
     const pick = fresh.concat(cand.filter(m => !fs2.has(m.fp))).slice(0, 60).map(m => m.fp);
     if(!pick.length) return 0;
     st.nfh = (st.nfh || []).concat([pick]).slice(-40);
+    pick.forEach(f => st.cyc.add(f));
     st.nfk = new Set(all.map(m => m.fp));
     recoSave();
     return pick.length;
   }
   function recoClearHistory(){
     const st = RC.st; if(!st) return;
-    st.nfh = []; st.nfk = new Set(); RC.nfGot = null; st.seen = new Set(); st.known = new Set(); st.hist = []; st.round = (st.round || 1) + 1;
+    st.nfh = []; st.nfk = new Set(); st.cyc = new Set(); st.cycN = (st.cycN || 1) + 1; RC.nfGot = null; st.seen = new Set(); st.known = new Set(); st.hist = []; st.round = (st.round || 1) + 1;
     RC.sets = []; RC.fx = []; RC.fkey = ''; RC.nfPg = 0; RC.clearAsk = false; D2.open = '';
     RC.shown = recoNext();
     RC.sets = [RC.shown.map(m => m.key)]; RC.at = 0;
