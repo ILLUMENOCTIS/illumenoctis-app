@@ -1826,7 +1826,12 @@
       try{ if(href && window.illu && window.illu.modelPhotos){ const r = await window.illu.modelPhotos(href); if(r && !r.why) a = (r.photos || []).map(p => p && p.url || p).filter(u => /^https:\/\//i.test(u || '')); } }catch(e){}
     }
     let name = '', first = ''; try{ if(bc && typeof bvFolderName === 'function'){ name = bvFolderName(bc); first = String(bc.nm || '').trim(); } }catch(e){}
-    return {k, h, nm, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', gt: d.gt || '', ga: d.ga || '', exp: d.exp || '', ctry: (() => { try{ const l = bc && typeof beenList === 'function' ? beenList(bc) : []; if(l.length) return l.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(', '); }catch(e){} return d.ctry || ''; })(), nat: d.nat || '', pg: d.pg || '',
+    /* 1.2.328 (user, 7 Dec 2026, approved demo: her Instagram ID on the far right of her name on the link page): the same
+       handle her card's Instagram chip shows - typed on the card first, then the Instagram list by name, then the booking card's */
+    let ig = ''; try{ const mk = typeof mkeyOf === 'function' ? mkeyOf(k, bc) : k; ig = (typeof igFor === 'function' ? igFor(mk || k, nm) : '') || (bc && bc.ig) || ''; }catch(e){}
+    ig = String(ig || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@+/, '');
+    if(!/^[A-Za-z0-9._]{1,30}$/.test(ig)) ig = '';
+    return {k, h, nm, ig, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', gt: d.gt || '', ga: d.ga || '', exp: d.exp || '', ctry: (() => { try{ const l = bc && typeof beenList === 'function' ? beenList(bc) : []; if(l.length) return l.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(', '); }catch(e){} return d.ctry || ''; })(), nat: d.nat || '', pg: d.pg || '',
       sent: o && o.by ? pname(o.by) : '', vote: !!o, name, first, a: [...new Set(a)].slice(0, 40)};
   };
   window.__illuVoteFirstPhoto = k => { try{ const g = GAL.get(hash(k)); const a = (g && g.a) || []; return a.find(u => /^https?:/i.test(u || '')) || ''; }catch(e){ return ''; } };

@@ -111,7 +111,7 @@
     return '<div class="vw' + (D.view && !many ? ' novote' : '') + '"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + '</div>' +
       '<div class="tabs">' + tabs.map(([t, l]) => '<button type="button" data-tab="' + t + '" aria-pressed="' + (S.tab === t) + '">' + H(l) + '<s>' + ((m.n || {})[t] || items(m, t).length) + '</s></button>').join('') + '</div>' +
       pic + more + strip +
-      '<div class="info"><span class="ag">' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span><h2>' + H(m.nm) + '</h2>' + (m.nat ? '<p class="nat">' + H(m.nat) + '</p>' : '') +
+      '<div class="info"><span class="ag">' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span><div class="nmrow"><h2>' + H(m.nm) + '</h2>' + (m.ig ? '<a class="igc" href="https://www.instagram.com/' + H(m.ig) + '/" target="_blank" rel="noopener" aria-label="Instagram @' + H(m.ig) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg><span>@' + H(m.ig) + '</span></a>' : '') + '</div>' + (m.nat ? '<p class="nat">' + H(m.nat) + '</p>' : '') +
       '<div class="meas">' + cell(L('HEIGHT', '신장'), f[0]) + cell(L('BUST', '가슴'), f[1]) + cell(L('WAIST', '허리'), f[2]) + cell(L('HIPS', '엉덩이'), f[3]) + cell(L('SHOE', '신발'), f[4]) + cell(L('AGE', '나이'), m.age) + '</div>' +
       dt +
       (m.sent ? '<p class="kv">' + H(L('Sent to the Team Vote by ', '팀 투표에 올린 사람: ')) + '<b>' + H(m.sent) + '</b></p>' : '') +
