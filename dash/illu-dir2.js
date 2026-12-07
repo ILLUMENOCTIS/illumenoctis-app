@@ -3114,6 +3114,11 @@ html:has(body.d2fullcard),body.d2fullcard{overflow:hidden!important}
 .d2card.d2full .litpic.litpic{grid-column:1;grid-row:1;height:auto!important;max-height:none!important;min-height:0!important;border-radius:0!important;background:#16121B!important}
 .d2card.d2full .litpic > img,.d2card.d2full .litpic .d2sli{object-fit:contain!important;object-position:50% 50%!important;animation:none!important;background:#16121B}
 .d2card.d2full .litpic::after{display:none!important}
+/* 1.2.326 (user, 7 Dec 2026, Sofi B.: "why is the photo enlarged?"): a card photo saved to the card (not the agency's) set the
+   height of the photo box by itself - 1440 px in a 900 px window - so full view showed only the middle of her face. The photo
+   now fills the box the window gives it, like every other photo in the slideshow, and is shown whole */
+.d2card.d2full .litpic.litpic{position:relative!important;overflow:hidden!important}
+.d2card.d2full .litpic > img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
 .d2card.d2full .d2sln{opacity:1;width:44px;height:44px}
 .d2card.d2full .d2sln.prev{left:18px}.d2card.d2full .d2sln.next{right:18px}
 .d2card.d2full .d2slf{left:16px;top:16px;height:32px;padding:0 10px}
