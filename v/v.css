@@ -98,7 +98,11 @@ html.fson,html.fson body{overflow:hidden}
 .fst span{flex:1;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fst button{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:17px;cursor:pointer}
 .fsm{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px)}
-.fsm img,.fsm video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:block;transform-origin:center;user-select:none;-webkit-user-select:none}
+.fsm{position:relative}
+/* 1.2.329 (user, 7 Dec 2026: "when expanding the view to full screen via link, the images appear over expanded, instead of fitting
+   within the screen"): on a computer the grid row grew to the photo's own height - the photo now fills the box below the bar and
+   is fitted inside it */
+.fsm img,.fsm video{position:absolute;inset:0;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:block;transform-origin:center;user-select:none;-webkit-user-select:none}
 .fsa{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px;cursor:pointer}
 .fsa.l{left:max(8px,env(safe-area-inset-left,0px))}.fsa.r{right:max(8px,env(safe-area-inset-right,0px))}
 .nmrow{display:flex;align-items:center;gap:10px}.nmrow h2{flex:1;min-width:0}
