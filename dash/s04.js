@@ -25,7 +25,9 @@ function setBusy(s){$('busyText').textContent=s;}
 function geometry(g=state.active){return g%2?{w:1000,h:800,rects:[[0,0,500,800],[500,0,250,400],[750,0,250,400],[500,400,250,400],[750,400,250,400]]}:{w:2000,h:1000,rects:Array.from({length:5},(_,i)=>[i*400,0,400,1000])};}
 function asset(id){return assets.find(a=>a.id===id);}
 function selected(){return state.groups[state.active][state.selected];}
-function transform(a,s,r,g){let crop=a.preset||((g%2)?[.5,.55,.9]:[.5,.52,.84]);let scale=Math.max(r[3]/(a.h*crop[2]),r[2]/a.w)*s.zoom;let w=a.w*scale,h=a.h*scale;return [r[0]+r[2]/2-w*crop[0]+s.x*r[2],r[1]+r[3]/2-h*crop[1]+s.y*r[3],w,h];}
+/* 1.2.330 (user, 7 Dec 2026: "why does the 02 (wedding photo) keep getting cut off on the top (white lining)"): a photo always
+   covers its whole box - it is never drawn smaller than the box, and never moved so far that a white strip shows at an edge */
+function transform(a,s,r,g){let crop=a.preset||((g%2)?[.5,.55,.9]:[.5,.52,.84]);let scale=Math.max(Math.max(r[3]/(a.h*crop[2]),r[2]/a.w)*s.zoom,r[3]/a.h,r[2]/a.w);let w=a.w*scale,h=a.h*scale;let x=r[0]+r[2]/2-w*crop[0]+s.x*r[2],y=r[1]+r[3]/2-h*crop[1]+s.y*r[3];x=Math.min(r[0],Math.max(r[0]+r[2]-w,x));y=Math.min(r[1],Math.max(r[1]+r[3]-h,y));return [x,y,w,h];}
 function drawPhoto(c,img,a,s,r,g){const b=transform(a,s,r,g);c.save();c.beginPath();c.rect(...r);c.clip();c.drawImage(img,...b);c.restore();}
 /* 1.2.330 (user, 7 Dec 2026: "I just need a space to put the model name, measurements" ... "I want this style for the comp card,
    but I want to input the information here"): the card keeps its look - her name in white on the big photo - and the
