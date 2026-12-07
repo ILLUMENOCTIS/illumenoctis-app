@@ -50,7 +50,7 @@
     const names = SEL.map(nameOf).filter(Boolean);
     b.innerHTML = '<span class="vltx"><b>' + E(L(SEL.length + (SEL.length === 1 ? ' model' : ' models') + ' on the link', '링크에 ' + SEL.length + '명')) + '</b>' + (names.length ? ' · ' + E(names.join(', ')) : '') + '</span>' +
       '<button type="button" class="vlclr" data-vlclr>' + E(L('Clear', '비우기')) + '</button>' +
-      '<button type="button" class="vlcp vlview" data-vlcopy="view"' + (BUSY ? ' disabled' : '') + ' title="' + E(L('For anyone: photos and details only', '누구나: 사진과 정보만')) + '">' + EYE + E(L('View link', '보기 링크')) + '</button>' +
+      langRow() + '<button type="button" class="vlcp vlview" data-vlcopy="view"' + (BUSY ? ' disabled' : '') + ' title="' + E(L('For anyone: photos and details only', '누구나: 사진과 정보만')) + '">' + EYE + E(L('View link', '보기 링크')) + '</button>' +
       '<button type="button" class="vlcp" data-vlcopy="vote"' + (BUSY ? ' disabled' : '') + ' title="' + E(L('For the team: with Go / Pass', '팀용: 찬성/반대 포함')) + '">' + LINKI + E(L('Vote link', '투표 링크')) + '</button>';
     b.hidden = false;
   }
@@ -63,6 +63,7 @@
     MENU = document.createElement('div'); MENU.id = 'vlmenu'; MENU.setAttribute('role', 'menu');
     MENU.innerHTML = '<button type="button" role="menuitem" data-vlpick="vote" data-k="' + E(k) + '">' + LINKI + '<span><b>' + E(L('Vote link', '투표 링크')) + '</b><small>' + E(L('For the team - with Go / Pass', '팀용 - 찬성/반대 포함')) + '</small></span></button>' +
       '<button type="button" role="menuitem" data-vlpick="view" data-k="' + E(k) + '">' + EYE + '<span><b>' + E(L('View link', '보기 링크')) + '</b><small>' + E(L('For anyone - her photos and details only', '누구나 - 사진과 정보만')) + '</small></span></button>';
+    MENU.insertAdjacentHTML('beforeend', langRow());
     document.body.appendChild(MENU);
     const w = MENU.offsetWidth, h = MENU.offsetHeight;
     MENU.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
@@ -76,6 +77,13 @@
     try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
     try{ const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
   }
+  /* 1.2.329 (user, 7 Dec 2026: "when sending the link, allow Korean translation"): the link and its KakaoTalk message in English or
+     Korean - chosen in the link menu and on the bar, remembered on this computer. A Korean link ends in .ko and opens in Korean
+     (anyone can still switch on the page). */
+  let SLANG = 'en'; try{ SLANG = localStorage.getItem('illu.vlink.lang') === 'ko' ? 'ko' : 'en'; }catch(e){}
+  const langRow = () => '<div class="vllang" role="group" aria-label="' + E(L('Language of the link', '링크 언어')) + '"><span>' + E(L('Send in', '보낼 언어')) + '</span>' +
+    [['en', 'English'], ['ko', '한국어']].map(([v, t]) => '<button type="button" data-vllang="' + v + '" aria-pressed="' + (SLANG === v) + '">' + t + '</button>').join('') + '</div>';
+  const M = (en, ko) => SLANG === 'ko' ? ko : en;
   async function make(keys, view){
     if(BUSY) return;
     if(!canMake()){ toast(L('Make the link on a computer with the program: it needs Dropbox.', '링크는 프로그램이 있는 컴퓨터에서 만드세요 (Dropbox가 필요합니다).'), 'warn', 6000); return; }
@@ -116,9 +124,10 @@
       }
       const one = models.length === 1;
       const nmag = m => m.nm + (m.ag ? ' (' + m.ag + ')' : '');
-      const msg = (view ? (one ? nmag(models[0]) : models.length + L(' models', '명') + '\n' + models.map(m => '· ' + nmag(m)).join('\n'))
-        : one ? nmag(models[0]) + L(' - please vote 🙏', ' - 투표 부탁드려요 🙏')
-        : L('Please vote on ' + models.length + ' models 🙏', models.length + '명 투표 부탁드려요 🙏') + '\n' + models.map(m => '· ' + nmag(m)).join('\n')) + '\n' + r.url;
+      const url = r.url + (SLANG === 'ko' ? '.ko' : '');
+      const msg = (view ? (one ? nmag(models[0]) : models.length + M(' models', '명') + '\n' + models.map(m => '· ' + nmag(m)).join('\n'))
+        : one ? nmag(models[0]) + M(' - please vote 🙏', ' - 투표 부탁드려요 🙏')
+        : M('Please vote on ' + models.length + ' models 🙏', models.length + '명 투표 부탁드려요 🙏') + '\n' + models.map(m => '· ' + nmag(m)).join('\n')) + '\n' + url;
       let shared = false;
       if(window.illu && window.illu.web && navigator.share){ try{ await navigator.share({text: msg}); shared = true; }catch(e){} }
       const ok = shared || await copyText(msg);
@@ -132,6 +141,9 @@
 
   document.addEventListener('click', e => {
     const t = e.target;
+    const lg = t.closest && t.closest('[data-vllang]');
+    if(lg){ e.preventDefault(); e.stopPropagation(); SLANG = lg.dataset.vllang === 'ko' ? 'ko' : 'en'; try{ localStorage.setItem('illu.vlink.lang', SLANG); }catch(er){}
+      document.querySelectorAll('[data-vllang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vllang === SLANG))); return; }
     const pick = t.closest && t.closest('[data-vlpick]');
     if(pick){ e.preventDefault(); e.stopPropagation(); const k = pick.dataset.k, v = pick.dataset.vlpick === 'view'; closeMenu(); make([k], v); return; }
     const one = t.closest && t.closest('[data-vl1]');
@@ -165,6 +177,11 @@
 #vlmenu button{display:flex;gap:10px;align-items:center;border:0;background:none;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font:inherit;color:inherit}
 #vlmenu button:hover,#vlmenu button:focus-visible{background:#f4e9f1}
 #vlmenu svg{width:18px;height:18px;flex:none;fill:none;stroke:#6d2561;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vllang{display:flex;align-items:center;gap:4px;padding:6px 10px 4px;font:600 11.5px system-ui,sans-serif;color:#857d8c}
+#vlmenu .vllang{border-top:1px solid #efe9f2;margin-top:3px}
+.vllang span{margin-right:auto}
+#vlmenu .vllang button,.vllang button{display:inline-block;padding:4px 10px;border:1px solid #e6e0ea;border-radius:999px;background:#fff;color:#2b2230;font:600 11.5px system-ui,sans-serif;cursor:pointer;flex:none}
+#vlmenu .vllang button[aria-pressed="true"],.vllang button[aria-pressed="true"]{background:#6d2561;border-color:#6d2561;color:#fff}
 #vlmenu b{display:block;font:700 13px system-ui,sans-serif}#vlmenu small{display:block;font:500 11.5px system-ui,sans-serif;color:#857d8c}
 #vltray svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #vltoast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:2147483001;max-width:min(560px,calc(100vw - 24px));background:#2b2230;color:#fff;border-radius:999px;padding:9px 16px;font:600 12.5px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);text-align:center}

@@ -1086,8 +1086,9 @@
       (window.__illuSendBtn ? window.__illuSendBtn(k) : '') + '</div></div>' +
       '<div class="pnfg">' + cells + '</div>' + (editing ? '<div class="pnmomwrap">' + mb + '</div>' : '') +
       /* 1.2.262 (user: "I would actually prefer it to be somewhere on the sidepanel of the card"): choose her for sending */
-      /* 1.2.316 (user, 2 Dec 2026: "take out this explanation and place the 'Add to Link' in that space") */
-      (window.__illuLinkRow ? window.__illuLinkRow(k) : '');
+      /* 1.2.316 (user, 2 Dec 2026: "take out this explanation and place the 'Add to Link' in that space") -
+         1.2.329 (user, 7 Dec 2026: "swap the order. have the measurements on top and the link selection below"): now under the measurements */
+      '';
   }
   function pnMeas(k, a, c){
     const {f} = a.facts || factsOf(k);
@@ -1163,11 +1164,11 @@
     if(c){
       g.gty = c.gty || '';
       if(g.gty === 'net' && c.ctguar){ amt = short(c.ctguar) + (c.ctgmode === 'month' ? L('/mo', '/월') : ''); }
-      if(g.gty === 'cond' && c.ctgm) amt = short(c.ctgm) + L('/mo', '/월');
+      if(g.gty === 'cond' && c.ctgm) amt = short(c.ctgm) + (c.ctgper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월'));
       av = c.avf || ''; stay = c.avd || ''; ctd = String(c.ctdays || '').replace(/[^\d]/g, '');
     }else{
       const p = preOf(k) || {}; g.gty = p.gty || '';
-      if(p.amt && (g.gty === 'net' || g.gty === 'cond')) amt = short(p.amt) + (g.gty === 'cond' || p.per === 'month' ? L('/mo', '/월') : '');
+      if(p.amt && (g.gty === 'net' || g.gty === 'cond')) amt = short(p.amt) + (g.gty === 'cond' ? (p.cper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월')) : p.per === 'month' ? L('/mo', '/월') : '');
       av = p.avf || ''; stay = p.avd || '';
     }
     let gH;
@@ -1188,11 +1189,13 @@
      Contract starts and the other contract details stay on the booking card. Stay is one number (60 / 90, or typed). */
   const firstNum = v => ((String(v == null ? '' : v).match(/\d+/) || [''])[0]).slice(0, 3);
   function gOf(k, c){
-    if(c) return {gty: c.gty || '', amt: c.ctguar || '', mode: c.ctgmode === 'month' ? 'month' : 'term', cgm: c.ctgm || '', jobs: c.ctjobs || '', days: firstNum(c.ctdays || c.avd), avf: c.avf || ''};
+    /* 1.2.329: Condition - the full guarantee is per month or for the full term (cper), and the jobs are counted per 30 days
+       or over the full term (jper) */
+    if(c) return {gty: c.gty || '', amt: c.ctguar || '', mode: c.ctgmode === 'month' ? 'month' : 'term', cgm: c.ctgm || '', jobs: c.ctjobs || '', days: firstNum(c.ctdays || c.avd), avf: c.avf || '', cper: c.ctgper === 'term' ? 'term' : 'month', jper: c.ctjper === 'term' ? 'term' : '30'};
     const p = preOf(k) || {};
-    return {gty: p.gty || '', amt: p.gty === 'cond' ? '' : (p.amt || ''), mode: p.per === 'month' ? 'month' : 'term', cgm: p.gty === 'cond' ? (p.amt || '') : (p.cgm || ''), jobs: p.jobs || '', days: firstNum(p.avd), avf: p.avf || ''};
+    return {gty: p.gty || '', amt: p.gty === 'cond' ? '' : (p.amt || ''), mode: p.per === 'month' ? 'month' : 'term', cgm: p.gty === 'cond' ? (p.amt || '') : (p.cgm || ''), jobs: p.jobs || '', days: firstNum(p.avd), avf: p.avf || '', cper: p.cper === 'term' ? 'term' : 'month', jper: p.jper === 'term' ? 'term' : '30'};
   }
-  const GFIELD = {gty: 'gty', amt: 'ctguar', mode: 'ctgmode', cgm: 'ctgm', jobs: 'ctjobs', days: 'ctdays', avf: 'avf'};
+  const GFIELD = {gty: 'gty', amt: 'ctguar', mode: 'ctgmode', cgm: 'ctgm', jobs: 'ctjobs', days: 'ctdays', avf: 'avf', cper: 'ctgper', jper: 'ctjper'};
   function gSet(k, f, v){
     if(!signedIn()) return;
     let c = null; try{ c = /^bid:/.test(k) ? BOOK.get(k.slice(4)) : bkForKey(k); }catch(e){}
@@ -1210,7 +1213,7 @@
       try{ renderBook(); }catch(e){}
     }else{
       const p0 = Object.assign({}, preOf(k) || {});
-      const patch = f === 'gty' ? {gty: v} : f === 'amt' ? {amt: v} : f === 'cgm' ? {amt: v} : f === 'mode' ? {per: v} : f === 'jobs' ? {jobs: v} : f === 'days' ? {avd: v} : {avf: v};
+      const patch = f === 'gty' ? {gty: v} : f === 'amt' ? {amt: v} : f === 'cgm' ? {amt: v} : f === 'mode' ? {per: v} : f === 'cper' ? {cper: v} : f === 'jper' ? {jper: v} : f === 'jobs' ? {jobs: v} : f === 'days' ? {avd: v} : {avf: v};
       savePre(k, patch);
       try{ window.__illuUndo && window.__illuUndo.push(nm + L(' · availability', ' · 가능 기간'), () => { const h = hash(k); PRE.set(h, p0); save('vpre/' + h, p0); changed(); }); }catch(e){}
       return;
@@ -1225,8 +1228,18 @@
     let rows = '';
     if(g.gty === 'net') rows += cell(1, L('Amount', '금액'), '<span class="gscur">₩</span>' + inp('amt', g.amt, L('Amount', '금액'), ' inputmode="numeric"') +
       '<span class="gstog" role="group" aria-label="' + H(L('Amount is for', '금액 기준')) + '">' + [['term', L('Term', '전체'), __illuLH(k, 'Term — the amount is for her whole stay', '전체 — 체류 기간 전체 금액')], ['month', L('Mo', '월'), L('Month — the amount is per month', '월 — 한 달 금액')]].map(([v, t, tip]) => '<button type="button" data-gmode="' + v + '" aria-pressed="' + (g.mode === v) + '" title="' + H(tip) + '" aria-label="' + H(tip) + '"' + dis + '>' + t + '</button>').join('') + '</span>');
-    if(g.gty === 'cond') rows += cell(1, L('Per month', '월'), '<span class="gscur">₩</span>' + inp('cgm', g.cgm, L('Full guarantee', '월 개런티 전액'), ' inputmode="numeric"')) +
-      cell(1, L('If', '조건'), inp('jobs', g.jobs, '5', ' inputmode="numeric" class="gsjobs"') + '<span class="gsunit">' + L('full-day jobs / 30 days', '풀데이 잡 / 30일') + '</span>');
+    /* 1.2.329 (user, 7 Dec 2026: "For condition, I want the option to show Per month or for the Full Term (90 days) ... Also for
+       'If', 5 full-day jobs/Full Term (90 days)"; then: "when we click [the row name] of each section, I have the option to
+       change it"): the row's name is the switch - click "Per month ▾" or "If ▾" and pick from the two choices */
+    const termL = g.days ? L('Full term (' + g.days + ' days)', '전체 기간 (' + g.days + '일)') : L('Full term', '전체 기간');
+    const lab = (f, cur, name, opts) => '<small class="gslabw"><button type="button" class="gslab" data-gmenu="' + f + '"' + dis + ' aria-haspopup="true">' + LNI + H(name) + '<i aria-hidden="true">▾</i></button>' +
+      '<span class="gsmenu" role="menu" hidden>' + opts.map(([v, t]) => '<button type="button" role="menuitemradio" data-g' + f + '="' + v + '" aria-checked="' + (cur === v) + '">' + H(t) + '</button>').join('') + '</span></small>';
+    const ccell = (labHtml, body) => '<label class="gscell">' + labHtml + '<span class="gsval">' + body + '</span></label>';
+    if(g.gty === 'cond') rows += ccell(lab('cper', g.cper, g.cper === 'term' ? L('Full term', '전체 기간') : L('Per month', '월'), [['month', L('Per month', '월')], ['term', termL]]),
+        '<span class="gscur">₩</span>' + inp('cgm', g.cgm, L('Full guarantee', '개런티 전액'), ' inputmode="numeric"')) +
+      /* 1.2.329 (user: "change the 'If' to '#' of jobs per month/Full Term"): the row is named by what it counts */
+      ccell(lab('jper', g.jper, g.jper === 'term' ? (g.days ? L('# of jobs / ' + g.days + ' days', '잡 수 / ' + g.days + '일') : L('# of jobs / full term', '잡 수 / 전체 기간')) : L('# of jobs / month', '잡 수 / 월'), [['30', L('Per month', '월')], ['term', termL]]),
+        inp('jobs', g.jobs, '5', ' inputmode="numeric" class="gsjobs"') + '<span class="gsunit">' + L('full-day jobs', '풀데이 잡') + '</span>');
     if(g.gty === 'no') rows += '<div class="gscell none"><small>' + L('Guarantee', '개런티') + '</small><span class="gsval">' + L('None. Nothing to fill in.', '없음. 입력할 것이 없습니다.') + '</span></div>';
     /* 1.2.191 (user, 14 Nov 2026, approved "Model side panel, cleaner" with "have Available be on top and Stay in the
        middle"): one neutral box - Available, Stay (60 / 90 on the same line), Guarantee (Net / Condition / None on the
@@ -1267,8 +1280,16 @@
     const t = e.target; if(!t || !t.dataset || !t.dataset.gin || e.key !== 'Enter') return;
     e.preventDefault(); t.blur();
   }, true);
+  /* 1.2.329: the row-name menus (Per month ▾ / If ▾) */
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('.mx [data-ggty],.mx [data-gmode],.mx [data-gdays]'); if(!b) return;
+    const t = e.target.closest && e.target.closest('.gslab');
+    document.querySelectorAll('.gsmenu:not([hidden])').forEach(m => { if(!t || m !== t.nextElementSibling) m.hidden = true; });
+    if(!t) return;
+    e.preventDefault(); e.stopPropagation();
+    const m = t.nextElementSibling; if(m) m.hidden = !m.hidden;
+  }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.mx [data-ggty],.mx [data-gmode],.mx [data-gdays],.mx [data-gcper],.mx [data-gjper]'); if(!b) return;
     e.preventDefault(); e.stopPropagation();
     const k = gKey(b); if(!k) return;
     const a = document.activeElement; if(a && a.dataset && a.dataset.gin && a.closest('.mx') === b.closest('.mx')){ gSet(k, a.dataset.gin, gClean(a.dataset.gin, a.value)); }
@@ -1276,6 +1297,8 @@
        type again clears it - on the vote card, the side panel and her booking card contract alike (same field) */
     if(b.dataset.ggty){ const cur = (window.__illuGuar.get(k) || {}).gty || ''; gSet(k, 'gty', cur === b.dataset.ggty ? '' : b.dataset.ggty); }
     else if(b.dataset.gmode) gSet(k, 'mode', b.dataset.gmode === 'month' ? 'month' : 'term');
+    else if(b.dataset.gcper) gSet(k, 'cper', b.dataset.gcper === 'term' ? 'term' : 'month');
+    else if(b.dataset.gjper) gSet(k, 'jper', b.dataset.gjper === 'term' ? 'term' : '30');
     else gSet(k, 'days', b.dataset.gdays);
   }, true);
   window.__illuPreClearGty = mk => { try{ const p0 = preOf(mk); if(p0 && p0.gty) savePre(mk, {gty: ''}); }catch(e){} };
@@ -1390,7 +1413,7 @@
     const facts = factsOf(k), aa = Object.assign({facts}, a);
     return '<div class="mx pn pn2" data-mxk="' + H(k) + '" data-mxab="' + H(JSON.stringify({nm: a.nm || '', ag: a.ag || '', city: a.city || '', country: a.country || ''})) + '">' +
       /* 1.2.272 (user, 22 Nov 2026: "let's have the team vote below the notes") */
-      pnHead(k, aa, c, fav) + pnMeas(k, aa, c) + pnGuar(k, c, can) + pnAgency(k, aa) + pnTabs(k, c, nm, can) + pnStatus(k, aa, c, st, can, nm)   /* 1.2.191 (user, 14 Nov 2026): no "Agency said" on the panel */ + pnAdmin(k, aa, c) + '</div>';
+      pnHead(k, aa, c, fav) + pnMeas(k, aa, c) + (window.__illuLinkRow ? window.__illuLinkRow(k) : '') + pnGuar(k, c, can) + pnAgency(k, aa) + pnTabs(k, c, nm, can) + pnStatus(k, aa, c, st, can, nm)   /* 1.2.191 (user, 14 Nov 2026): no "Agency said" on the panel */ + pnAdmin(k, aa, c) + '</div>';
   }
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('.mx [data-ptab],.mx [data-pedit]'); if(!t) return;
@@ -1794,8 +1817,8 @@
     const GN = {no: 'No Guarantee', cond: 'Condition Guarantee', net: 'Net Guarantee'};
     const short = v => { const n = +String(v || '').replace(/[^\d]/g, ''); return n ? '₩' + n.toLocaleString('en-US') : ''; };   // 1.2.218 (user): the whole amount, 2,000,000 not 2M, in every language
     let gty = '', amt = '', av = '', stay = '';
-    if(bc){ gty = bc.gty || ''; if(gty === 'net' && bc.ctguar) amt = short(bc.ctguar) + (bc.ctgmode === 'month' ? L('/mo', '/월') : ''); if(gty === 'cond' && bc.ctgm) amt = short(bc.ctgm) + L('/mo', '/월'); av = bc.avf || ''; stay = String(bc.ctdays || bc.avd || '').trim(); }   /* 1.2.321: the panel's Stay box saves ctdays */
-    if(!gty && p.gty){ gty = p.gty; if(p.amt && (gty === 'net' || gty === 'cond')) amt = short(p.amt) + (gty === 'cond' || p.per === 'month' ? L('/mo', '/월') : ''); }
+    if(bc){ gty = bc.gty || ''; if(gty === 'net' && bc.ctguar) amt = short(bc.ctguar) + (bc.ctgmode === 'month' ? L('/mo', '/월') : ''); if(gty === 'cond' && bc.ctgm) amt = short(bc.ctgm) + (bc.ctgper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월')); av = bc.avf || ''; stay = String(bc.ctdays || bc.avd || '').trim(); }   /* 1.2.321: the panel's Stay box saves ctdays */
+    if(!gty && p.gty){ gty = p.gty; if(p.amt && (gty === 'net' || gty === 'cond')) amt = short(p.amt) + (gty === 'cond' ? (p.cper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월')) : p.per === 'month' ? L('/mo', '/월') : ''); }
     if(!av) av = p.avf || ''; if(!stay) stay = p.avd || '';
     if(GN[gty]) put('gty', (amt ? amt + ' · ' : '') + GN[gty]);
     if(GN[gty]){ put('gt', GN[gty]); put('ga', amt); }   /* 1.2.321: the link page shows the amount and the type apart */
@@ -1831,7 +1854,7 @@
     let ig = ''; try{ const mk = typeof mkeyOf === 'function' ? mkeyOf(k, bc) : k; ig = (typeof igFor === 'function' ? igFor(mk || k, nm) : '') || (bc && bc.ig) || ''; }catch(e){}
     ig = String(ig || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@+/, '');
     if(!/^[A-Za-z0-9._]{1,30}$/.test(ig)) ig = '';
-    return {k, h, nm, ig, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', gt: d.gt || '', ga: d.ga || '', exp: d.exp || '', ctry: (() => { try{ const l = bc && typeof beenList === 'function' ? beenList(bc) : []; if(l.length) return l.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(', '); }catch(e){} return d.ctry || ''; })(), nat: d.nat || '', pg: d.pg || '',
+    return {k, h, nm, ig, ag: d.ag || '', pl: d.pl || '', f: [num(f.ht), num(f.bu), num(f.wa), num(f.hp), num(f.eu)], age: d.age || '', av: d.av || '', stay: d.stay || '', gty: d.gty || '', gt: d.gt || '', ga: d.ga || '', exp: d.exp || '', ctry: (() => { try{ const l = bc && typeof beenList === 'function' ? beenList(bc) : []; if(l.length) return l.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(', '); }catch(e){} return d.ctry || ''; })(), nat: d.nat || '', pg: d.pg || (bc && /^https?:\/\//i.test(bc.k || '') ? bc.k : '') || (/^https?:\/\//i.test(k) ? k : ''),   /* 1.2.329: a booking card's own agency page too */
       sent: o && o.by ? pname(o.by) : '', vote: !!o, name, first, a: [...new Set(a)].slice(0, 40)};
   };
   window.__illuVoteFirstPhoto = k => { try{ const g = GAL.get(hash(k)); const a = (g && g.a) || []; return a.find(u => /^https?:/i.test(u || '')) || ''; }catch(e){ return ''; } };
@@ -2019,8 +2042,8 @@
     const short = v => { const n = +String(v || '').replace(/[^\d]/g, ''); return n ? '₩' + n.toLocaleString('en-US') : ''; };   // 1.2.218 (user): the whole amount, 2,000,000 not 2M, in every language
     const GT = {no: L('None', '없음'), cond: L('Condition', '컨디션'), net: L('Net', '넷')};
     let gty = '', amt = '', av = '', stay = '';
-    if(c){ gty = c.gty || ''; if(gty === 'net' && c.ctguar) amt = short(c.ctguar) + (c.ctgmode === 'month' ? L('/mo', '/월') : ''); if(gty === 'cond' && c.ctgm) amt = short(c.ctgm) + L('/mo', '/월'); av = c.avf || ''; stay = firstNum(c.avd || c.ctdays); }
-    else{ const p = preOf(k) || {}; gty = p.gty || ''; if(p.amt && (gty === 'net' || gty === 'cond')) amt = short(p.amt) + (gty === 'cond' || p.per === 'month' ? L('/mo', '/월') : ''); av = p.avf || ''; stay = firstNum(p.avd); }
+    if(c){ gty = c.gty || ''; if(gty === 'net' && c.ctguar) amt = short(c.ctguar) + (c.ctgmode === 'month' ? L('/mo', '/월') : ''); if(gty === 'cond' && c.ctgm) amt = short(c.ctgm) + (c.ctgper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월')); av = c.avf || ''; stay = firstNum(c.avd || c.ctdays); }
+    else{ const p = preOf(k) || {}; gty = p.gty || ''; if(p.amt && (gty === 'net' || gty === 'cond')) amt = short(p.amt) + (gty === 'cond' ? (p.cper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월')) : p.per === 'month' ? L('/mo', '/월') : ''); av = p.avf || ''; stay = firstNum(p.avd); }
     const none = t => '<span class="no">' + t + '</span>';
     const gV = gty === 'no' ? H(GT.no) : gty ? (amt ? H(amt) + ' · ' : none(L('Amount? ', '금액? ')) + ' · ') + H(GT[gty] || '') : none(L('Not set', '미정'));
     const gT = gty === 'no' ? L('No guarantee', '노 개런티') : gty ? (amt ? amt + ' ' : '') + (GT[gty] || '') + L(' guarantee', ' 개런티') : '';
@@ -3387,6 +3410,17 @@ html[data-theme="dim"] .ivdst.email,html[data-theme="dark"] .ivdst.email{backgro
 .pn2 .gstog{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:none}
 .pn2 .gstog button{font:inherit;font-size:11px;font-weight:600;border:0;background:none;color:var(--mut);padding:2px 8px;cursor:pointer}
 .pn2 .gstog button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc,#fff)}
+.pn2 .gslabw{position:relative}
+.pn2 .gsbox:has(.gslab){overflow:visible}.pn2 .gscell:has(.gslab){grid-template-columns:132px minmax(0,1fr)}
+.pn2 .gslab{white-space:nowrap}
+.pn2 .gslab{font:inherit;font-size:11.5px;font-weight:600;color:var(--mut);background:none;border:0;padding:2px 4px 2px 0;display:inline-flex;align-items:center;gap:4px;cursor:pointer;border-radius:6px;text-align:left}
+.pn2 .gslab:hover{color:var(--acc)}.pn2 .gslab i{font-style:normal;font-size:9px;opacity:.8}
+.pn2 .gsmenu{position:absolute;left:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;min-width:190px;background:var(--surf,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px -10px rgba(40,20,40,.35);padding:4px}
+.pn2 .gsmenu[hidden]{display:none}
+.pn2 .gsmenu button{font:inherit;font-size:12.5px;text-align:left;background:none;border:0;border-radius:7px;padding:7px 10px 7px 26px;cursor:pointer;color:var(--ink);position:relative}
+.pn2 .gsmenu button:hover{background:var(--surf2,var(--wash))}
+.pn2 .gsmenu button[aria-checked="true"]{font-weight:700;color:var(--acc)}.pn2 .gsmenu button[aria-checked="true"]::before{content:'✓';position:absolute;left:9px}
+.pn2 .gscell .gsunit{white-space:nowrap}
 .pn2 .gschips{display:flex;gap:4px;flex:none}
 .pn2 .gschips button{font:inherit;font-size:11.5px;border:1px solid var(--line);background:var(--surf);color:var(--mut);border-radius:999px;padding:1px 9px;cursor:pointer}
 .pn2 .gschips button[aria-pressed="true"]{border-color:var(--acc);color:var(--acc);font-weight:600}

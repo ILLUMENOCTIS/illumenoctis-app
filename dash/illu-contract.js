@@ -71,9 +71,10 @@
       /* 1.2.127 (user, 10 Nov 2026): the guarantee is typed either for the whole term or per month (ctgmode) - the contract always states the whole term */
       c.ctgmode === 'month' ? {k: 'ctguar', en: 'Guarantee amount (₩, per month)', ko: '개런티 금액 (₩, 월)', money: true, only: 'net', gmode: true}
         : {k: 'ctguar', en: 'Guarantee amount (₩, whole term)', ko: '개런티 금액 (₩, 전체 기간)', money: true, only: 'net', gmode: true},
-      {k: 'ctgm', en: 'Full guarantee per month (₩)', ko: '월 개런티 전액 (₩)', money: true, only: 'cond'},
-      {k: 'ctjobs', en: 'Full-day jobs needed in 30 days', ko: '30일 내 필요한 풀데이 잡 수', auto: '5', only: 'cond'},
-      {k: 'ctglow', en: 'Guarantee per month if fewer jobs (₩)', ko: '잡 수 미달 시 월 개런티 (₩)', money: true, only: 'cond', auto: (() => { const v = parseFloat(String(c.ctgm || '').replace(/[^\d.]/g, '')); return isNaN(v) ? '' : Math.round(v / 2).toLocaleString('en-US'); })()},
+      /* 1.2.329: the labels follow the periods chosen on the booking card's Condition guarantee */
+      c.ctgper === 'term' ? {k: 'ctgm', en: 'Full guarantee for the full term (₩)', ko: '전체 기간 개런티 전액 (₩)', money: true, only: 'cond'} : {k: 'ctgm', en: 'Full guarantee per month (₩)', ko: '월 개런티 전액 (₩)', money: true, only: 'cond'},
+      c.ctjper === 'term' ? {k: 'ctjobs', en: 'Full-day jobs needed in the full term', ko: '전체 기간 내 필요한 풀데이 잡 수', auto: '5', only: 'cond'} : {k: 'ctjobs', en: 'Full-day jobs needed in 30 days', ko: '30일 내 필요한 풀데이 잡 수', auto: '5', only: 'cond'},
+      {k: 'ctglow', en: c.ctgper === 'term' ? 'Guarantee for the full term if fewer jobs (₩)' : 'Guarantee per month if fewer jobs (₩)', ko: c.ctgper === 'term' ? '잡 수 미달 시 전체 기간 개런티 (₩)' : '잡 수 미달 시 월 개런티 (₩)', money: true, only: 'cond', auto: (() => { const v = parseFloat(String(c.ctgm || '').replace(/[^\d.]/g, '')); return isNaN(v) ? '' : Math.round(v / 2).toLocaleString('en-US'); })()},
       {k: 'ctpm', en: 'Model share %', ko: '모델 비율 %', auto: '50'},
       {k: 'ctpa', en: 'Agency share %', ko: '에이전시 비율 %', auto: '40'},
       {k: 'ctpo', en: 'Mother agency share %', ko: '마더 에이전시 비율 %', auto: '10'},
@@ -178,6 +179,10 @@
       GUARM: 'ctgm' in V ? fmt(money(V.ctgm)) : '', GUARMS: 'ctgm' in V ? fmt(money(V.ctgm)).replace(/,/g, ' ') : '',
       GUARLOWS: 'ctglow' in V ? fmt(money(V.ctglow)).replace(/,/g, ' ') : '', JOBS: 'ctjobs' in V ? String(parseInt(V.ctjobs, 10)) : '',
       GPCT: 'ctglow' in V && money(V.ctgm) ? String(Math.round(money(V.ctglow) / money(V.ctgm) * 1000) / 10) : '',
+      /* 1.2.329: the periods chosen for the Condition guarantee (contract.js puts them in place of "30 DAYS" / "per month") */
+      JWIN: c.gty === 'cond' && c.ctjper === 'term' ? 'THE ' + days + '-DAY TERM' : '',
+      GWIN: c.gty === 'cond' && c.ctgper === 'term' ? 'THE ' + days + '-DAY TERM' : '',
+      GPERW: c.gty === 'cond' && c.ctgper === 'term' ? 'for the full ' + days + '-day term' : '',
       PMODEL: String(pm), PAGENCY: String(pa), PMOTHER: String(po),
       HTMIN: String(Math.round(num1(V.ctht))), HAIRLEN: up(V.cthl), HAIRCOL: up(V.hcol), HTWT: 'ctwt' in V ? (has(V.ctwt) ? num1(V.ctht) + ' / ' + num1(V.ctwt) : String(num1(V.ctht))) : '', HT: String(num1(V.ctht))
     };

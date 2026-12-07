@@ -10,9 +10,26 @@
   const app = document.getElementById('app');
   const H = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
-  const KO = LS.get('illum.lang') === 'ko' || /^ko/i.test(navigator.language || '');
+  /* 1.2.329 (user, 7 Dec 2026: "when sending the link, allow Korean translation"): a link sent in Korean ends in .ko and opens in
+     Korean; anyone can switch EN / 한국어 at the top (remembered on that phone) */
+  const LH = (location.hash || '').split('.')[2] || '';
+  let KO = LS.get('illum.lang') ? LS.get('illum.lang') === 'ko' : (LH === 'ko' || (LH !== 'en' && /^ko/i.test(navigator.language || '')));
   const L = (en, ko) => KO ? ko : en;
-  if (KO) document.documentElement.lang = 'ko';
+  document.documentElement.lang = KO ? 'ko' : 'en';
+  /* her details in Korean where the words are known: countries, months, "N days", guarantee types; anything else stays as typed */
+  const CK = (() => { const o = {}; try { const en = new Intl.DisplayNames(['en'], {type: 'region'}), ko = new Intl.DisplayNames(['ko'], {type: 'region'});
+    for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) { const c = String.fromCharCode(a, b); let n = ''; try { n = en.of(c); } catch (e) {} if (n && n !== c) o[n.toLowerCase()] = ko.of(c); }
+    Object.assign(o, {'usa': '미국', 'uk': '영국', 'korea': '한국', 'south korea': '한국', 'russia': '러시아', 'czech republic': '체코'}); } catch (e) {} return o; })();
+  const MK = {january: '1월', february: '2월', march: '3월', april: '4월', may: '5월', june: '6월', july: '7월', august: '8월', september: '9월', october: '10월', november: '11월', december: '12월',
+    jan: '1월', feb: '2월', mar: '3월', apr: '4월', jun: '6월', jul: '7월', aug: '8월', sep: '9월', sept: '9월', oct: '10월', nov: '11월', dec: '12월'};
+  const TK = {'net guarantee': '넷 개런티', 'condition guarantee': '컨디션 개런티', 'no guarantee': '개런티 없음', 'now': '지금', 'asap': '즉시', 'early': '초', 'mid': '중순', 'late': '말', 'end of': '말',
+    'years': '년', 'year': '년', 'yrs': '년', 'yr': '년', 'months': '개월', 'month': '개월', 'weeks': '주', 'week': '주', 'days': '일', 'day': '일', 'full term': '전체 기간'};
+  const tr = v => { if (!KO || v == null) return v; let t = String(v);
+    t = t.replace(/\/mo\b/gi, '/월').replace(/\bper month\b/gi, '/월');
+    t = t.replace(/[A-Za-z][A-Za-z .'-]*[A-Za-z]|[A-Za-z]/g, w => { const k = w.toLowerCase().trim(); return CK[k] || MK[k] || TK[k] || w.split(/\s+/).map(x => CK[x.toLowerCase()] || MK[x.toLowerCase()] || TK[x.toLowerCase()] || x).join(' '); });
+    return t.replace(/(\d)\s+(일|년|개월|주)/g, '$1$2'); };
+  window.__tr = tr;
+  const langSw = () => '<span class="lgsw" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="' + !KO + '">EN</button><button type="button" data-lang="ko" aria-pressed="' + KO + '">한국어</button></span>';
   const SIGNEDID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const du = (i, r) => 'https://dl.dropboxusercontent.com/scl/fi/' + encodeURIComponent(i) + '/p?rlkey=' + encodeURIComponent(r);
   /* 1.2.319: the sign-in library (110 KB) is only fetched when someone votes - a person who only looks never downloads it */
@@ -85,6 +102,14 @@
           '<span class="tx"><b>' + H(m.nm) + '</b><span>' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span></span>' + tagOf(m) + '</button>'; }).join('') +
       '<p class="foot">' + H(L('Votes stay hidden until everyone has voted.', '모두 투표할 때까지 결과는 보이지 않습니다.')) + '</p></div>';
   }
+  /* 1.2.329 (user, 7 Dec 2026: "have links available directly to the model on the agency site and also a direct link to be able
+     to visit the agency site"): two buttons under her name - her own page on the agency's site, and the agency's home page */
+  const siteOf = m => { const u = m.as || m.pg || ''; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.origin + '/' : ''; } catch (e) { return ''; } };
+  const safeU = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
+  /* her name opens her page on the agency's site, the agency's name opens the agency's home page */
+  const ext = (u, t, lab) => u ? '<a class="xl" href="' + H(u) + '" target="_blank" rel="noopener noreferrer" title="' + H(lab) + '">' + H(t) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>' : H(t);
+  const nmLink = m => ext(safeU(m.pg || ''), m.nm, L('Open her page on the agency site', '에이전시 사이트의 모델 페이지 열기'));
+  const agLink = m => m.ag ? ext(siteOf(m), m.ag, L('Open the agency site', '에이전시 사이트 열기')) : '';
   function model() {
     const many = D.m.length > 1, m = D.m[S.cur];
     const tabs = tabsOf(m);
@@ -103,19 +128,19 @@
        experience in other countries"): every detail has its box, "Not set" when the card has nothing yet. A view link (for people
        outside the team) leaves the guarantee out. */
     const NS = L('Not set', '미입력');
-    const box = (l, v, sub, wide) => '<div class="' + (wide ? 'w' : '') + (v ? '' : ' no') + '"><small>' + H(l) + '</small><b>' + H(v || NS) + '</b>' + (sub ? '<i>' + H(sub) + '</i>' : '') + '</div>';
+    const box = (l, v, sub, wide) => '<div class="' + (wide ? 'w' : '') + (v ? '' : ' no') + '"><small>' + H(l) + '</small><b>' + H(tr(v) || NS) + '</b>' + (sub ? '<i>' + H(tr(sub)) + '</i>' : '') + '</div>';
     const gAmt = m.ga || (m.gt ? '' : String(m.gty || '').split(' · ')[0]), gTyp = m.gt || (String(m.gty || '').split(' · ')[1] || '');
     const dt = '<div class="dt">' + box(L('Available from', '가능 시작'), m.av) + box(L('Stay', '체류'), m.stay) +
       (D.view ? '' : box(L('Guarantee', '개런티'), gAmt || gTyp, gAmt ? gTyp : '')) + box(L('Experience', '경력'), m.exp, '', D.view) +
       box(L('Countries worked in', '활동 국가'), m.ctry, '', true) + '</div>';
-    return '<div class="vw' + (D.view && !many ? ' novote' : '') + '"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + '</div>' +
+    return '<div class="vw' + (D.view && !many ? ' novote' : '') + '"><div class="vwtop">' + (many ? '<button type="button" data-go="list">‹ ' + H(L('List', '목록')) + '</button><span class="pos">' + (S.cur + 1) + ' / ' + D.m.length + '</span><button type="button" data-nx="1">' + H(L('Next', '다음')) + ' ›</button>' : '<span class="br">ILLUMÉNOCTIS</span>') + langSw() + '</div>' +
       '<div class="tabs">' + tabs.map(([t, l]) => '<button type="button" data-tab="' + t + '" aria-pressed="' + (S.tab === t) + '">' + H(l) + '<s>' + ((m.n || {})[t] || items(m, t).length) + '</s></button>').join('') + '</div>' +
       pic + more + strip +
-      '<div class="info"><span class="ag">' + H([m.ag, m.pl].filter(Boolean).join(' · ')) + '</span><div class="nmrow"><h2>' + H(m.nm) + '</h2>' + (m.ig ? '<a class="igc" href="https://www.instagram.com/' + H(m.ig) + '/" target="_blank" rel="noopener" aria-label="Instagram @' + H(m.ig) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg><span>@' + H(m.ig) + '</span></a>' : '') + '</div>' + (m.nat ? '<p class="nat">' + H(m.nat) + '</p>' : '') +
+      '<div class="info"><span class="ag">' + agLink(m) + (m.ag && m.pl ? ' · ' : '') + H(tr(m.pl) || '') + '</span><div class="nmrow"><h2>' + nmLink(m) + '</h2>' + (m.ig ? '<a class="igc" href="https://www.instagram.com/' + H(m.ig) + '/" target="_blank" rel="noopener" aria-label="Instagram @' + H(m.ig) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg><span>@' + H(m.ig) + '</span></a>' : '') + '</div>' + (m.nat ? '<p class="nat">' + H(tr(m.nat)) + '</p>' : '') +
       '<div class="meas">' + cell(L('HEIGHT', '신장'), f[0]) + cell(L('BUST', '가슴'), f[1]) + cell(L('WAIST', '허리'), f[2]) + cell(L('HIPS', '엉덩이'), f[3]) + cell(L('SHOE', '신발'), f[4]) + cell(L('AGE', '나이'), m.age) + '</div>' +
       dt +
       (m.sent ? '<p class="kv">' + H(L('Sent to the Team Vote by ', '팀 투표에 올린 사람: ')) + '<b>' + H(m.sent) + '</b></p>' : '') +
-      (m.pg ? '<p class="kv"><a href="' + H(m.pg) + '" target="_blank" rel="noopener noreferrer">' + H(L('Agency page ↗', '에이전시 페이지 ↗')) + '</a></p>' : '') + '</div>' +
+      '</div>' +
       voteBar(m, many) + '</div>';
   }
   function voteBar(m, many) {
@@ -251,6 +276,7 @@
     if (c('[data-go]')) { S.view = 'list'; render(); window.scrollTo(0, 0); return; }
     if (c('[data-nx]')) return go(S.cur + 1);
     if (c('[data-tab]')) { S.tab = c('[data-tab]').dataset.tab; S.i = 0; return render(); }
+    if (c('[data-lang]')) { KO = c('[data-lang]').dataset.lang === 'ko'; LS.set('illum.lang', KO ? 'ko' : 'en'); document.documentElement.lang = KO ? 'ko' : 'en'; return render(); }
     if (c('[data-ar]')) return step(+c('[data-ar]').dataset.ar);
     if (c('[data-fs]') || (c('#pic img') && !c('.ar'))) return fsOpen();
     if (c('[data-th]')) { S.i = +c('[data-th]').dataset.th; return render(); }

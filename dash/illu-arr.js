@@ -273,14 +273,20 @@
   const won = v => num(v) == null ? '₩ ?' : '₩' + Math.round(num(v)).toLocaleString('en-US');
   function guarChip(c){
     if(c.gty === 'net') return '<span class="adg net" title="' + H(L('Net Guarantee — paid once the contract is completed', '넷 개런티 — 계약 완료 시 지급')) + '">' + L('Net ', '넷 ') + won(c.ctguar) + '</span>';
-    if(c.gty === 'cond') return '<span class="adg cond" title="' + H(L('Condition Guarantee — the full amount only if the job target is met', '컨디션 개런티 — 잡 수를 채워야 전액')) + '">' + L('Condition ', '컨디션 ') + won(c.ctgm) + L('/mo', '/월') + '</span>';
+    if(c.gty === 'cond') return '<span class="adg cond" title="' + H(L('Condition Guarantee — the full amount only if the job target is met', '컨디션 개런티 — 잡 수를 채워야 전액')) + '">' + L('Condition ', '컨디션 ') + won(c.ctgm) + (c.ctgper === 'term' ? L(' full term', ' 전체 기간') : L('/mo', '/월')) + '</span>';
     if(c.gty === 'no') return '<span class="adg no">' + L('No guarantee', '노 개런티') + '</span>';
     return '<span class="adg unset">' + L('Guarantee not set', '개런티 미정') + '</span>';
   }
   function guarBox(c, len){
     let b;
     if(c.gty === 'net') b = '<b>' + L('Net Guarantee · ', '넷 개런티 · ') + won(c.ctguar) + '</b><span>' + L('For the whole contract' + (len ? ' (' + len + ' days)' : '') + ', paid once the contract is completed.', '계약 전체 기간' + (len ? ' (' + len + '일)' : '') + ' 금액, 계약 완료 시 지급.') + '</span>';
-    else if(c.gty === 'cond') b = '<b>' + L('Condition Guarantee · ' + won(c.ctgm) + ' a month', '컨디션 개런티 · 월 ' + won(c.ctgm)) + '</b><ul><li>' + L('Full <b>' + won(c.ctgm) + '</b> a month if she works <b>' + H(c.ctjobs || 5) + ' full-day jobs</b> in 30 days.', '30일 안에 <b>풀데이 잡 ' + H(c.ctjobs || 5) + '개</b>를 하면 월 <b>' + won(c.ctgm) + '</b> 전액.') + '</li><li>' + L('Fewer jobs: drops to <b>' + won(c.ctglow) + '</b> a month.', '잡 수가 모자라면 월 <b>' + won(c.ctglow) + '</b>로 내려갑니다.') + '</li></ul>';
+    else if(c.gty === 'cond'){
+      /* 1.2.329: the periods chosen on the booking card - the guarantee per month or for the full term, the jobs in 30 days or the full term */
+      const gT = c.ctgper === 'term', jT = c.ctjper === 'term';
+      const gE = gT ? ' for the full term' + (len ? ' (' + len + ' days)' : '') : ' a month', gK = gT ? '전체 기간' + (len ? '(' + len + '일)' : '') + ' ' : '월 ';
+      const jE = jT ? ' in the full term' + (len ? ' (' + len + ' days)' : '') : ' in 30 days', jK = jT ? '전체 기간' + (len ? '(' + len + '일)' : '') + ' 안에' : '30일 안에';
+      b = '<b>' + L('Condition Guarantee · ' + won(c.ctgm) + gE, '컨디션 개런티 · ' + gK + won(c.ctgm)) + '</b><ul><li>' + L('Full <b>' + won(c.ctgm) + '</b>' + gE + ' if she works <b>' + H(c.ctjobs || 5) + ' full-day jobs</b>' + jE + '.', jK + ' <b>풀데이 잡 ' + H(c.ctjobs || 5) + '개</b>를 하면 ' + gK + '<b>' + won(c.ctgm) + '</b> 전액.') + '</li><li>' + L('Fewer jobs: drops to <b>' + won(c.ctglow) + '</b>' + gE + '.', '잡 수가 모자라면 ' + gK + '<b>' + won(c.ctglow) + '</b>로 내려갑니다.') + '</li></ul>';
+    }
     else if(c.gty === 'no') b = '<b>' + L('No Guarantee', '노 개런티') + '</b><span>' + L('No guarantee amount is paid.', '개런티 금액이 없습니다.') + '</span>';
     else b = '<b>' + L('Guarantee not set yet', '개런티 미정') + '</b><span>' + L('Choose the Guarantee Type on the booking card.', '부킹 카드에서 개런티 유형을 고르세요.') + '</span>';
     return '<div class="adgbox ' + H(c.gty || 'unset') + '"><span class="adgk">' + L('Guarantee contract', '개런티 계약') + '</span>' + b + '</div>';
