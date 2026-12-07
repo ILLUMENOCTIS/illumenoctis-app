@@ -71,7 +71,8 @@
       RD.set(id, {r, file: f.rel || f.name || ''}); paint();
     }catch(e){ console.error(e); RD.set(id, {err: L('The passport could not be read: ', '여권을 읽지 못했습니다: ') + (e && e.message || e)}); paint(); }
   }
-  const FIELDS = r => [['ctfn', L('Full name (as in the passport)', '여권상 이름'), r.name, true],
+  /* 1.2.327: a name read from a blurred first line (no check digit) is marked "check" */
+  const FIELDS = r => [['ctfn', L('Full name (as in the passport)', '여권상 이름'), r.name, !r.nameUnsure],
     ['ppn', L('Passport number', '여권 번호'), r.ppn, r.checks.ppn], ['nat', L('Country of origin', '국적'), r.nat, true],
     ['dob', L('Date of birth', '생년월일'), r.dob, r.checks.dob], ['ppi', L('Passport issued', '여권 발급일'), r.ppi, r.ppiSure], ['ppe', L('Passport expires', '여권 만료일'), r.ppe, r.checks.ppe]];
   /* the Read button (and what was read) sit right under Passport issued / expires in the side panel */

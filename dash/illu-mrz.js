@@ -49,7 +49,7 @@
     };
   }
   /* the two lines: the longest runs with < in them near the bottom; or any line starting P< and the line after it */
-  function findMRZ(text){
+  function findMRZ0(text){
     const L = String(text || '').split(/\n/).map(clean).filter(s => s.length >= 30);
     let best = null;
     for(let i = 0; i < L.length - 1; i++){
@@ -57,6 +57,53 @@
       if(/^P[A-Z<]/.test(a) && /</.test(a) && /\d{6}/.test(dig(b))){ const r = parseTD3(a, b); if(r && (!best || (r.ok && !best.ok))) best = r; }
     }
     return best;
+  }
+  /* 1.2.327 (user, 7 Dec 2026, a phone photo of a Chinese passport: "why is it unable to read the passport photo when everything
+     needed is there?"): the reader read "A 0CHN…" for "POCHN…" (no P at the start of line 1) and lost the F of the sex in line 2,
+     so every field after it moved one place. Line 2 is now found on its own: the number, nationality, birth date and expiry
+     fields are looked for wherever they sit in the line, with the sex letter allowed to be missing or misread, and a reading
+     only counts when the check digits of the birth date and expiry agree (and, where it can, the passport number's). Line 1
+     then gives the name from the line above it, starting after the country code. */
+  const DG = '[0-9OQDUILTZSBG]';
+  const L2RE = new RegExp('([A-Z0-9<]{9})(' + DG + ')([A-Z<]{3}|[A-Z0-9<]{3})(' + DG + '{6})(' + DG + ')([A-Z<]?)(' + DG + '{6})(' + DG + ')', 'g');
+  function line2Of(b){
+    let best = null;
+    for(let st = 0; st < b.length - 30; st++){
+      L2RE.lastIndex = st; const m = L2RE.exec(b); if(!m) break; st = m.index;
+      const no = fix(m[1], m[2]), dob = fix(m[4], m[5]), exp = fix(m[7], m[8]);
+      const score = (dob.ok ? 2 : 0) + (exp.ok ? 2 : 0) + (no.ok ? 1 : 0);
+      if(dob.ok && exp.ok && (!best || score > best.score)) best = {score, no, dob, exp, nat: alp(m[3]).replace(/</g, ''), sex: /[MF]/.test(m[6]) ? m[6] : '', at: m.index};
+    }
+    return best;
+  }
+  function nameOf(a, code){
+    if(!a) return null;
+    a = a.replace(/^[^A-Z]*/, '');
+    let i = code ? a.indexOf(code, 0) : -1; if(i < 0 || i > 6) i = /^P./.test(a) ? 2 : -1; if(i < 0) return null;
+    let nm = a.slice(i + 3);
+    /* the filler at the end often comes out as E, L, K or S runs - cut at the first long run of them */
+    nm = nm.replace(/([<EKLSC]{4,}).*$/, '').replace(/<+$/, '');
+    const parts = nm.split(/<<|S<|<S|K<|<K/);
+    const sur = (parts[0] || '').replace(/</g, ' ').trim(), giv = parts.slice(1).join(' ').replace(/</g, ' ').replace(/\s+/g, ' ').trim();
+    return sur ? {sur: alp(sur), given: alp(giv)} : null;
+  }
+  function findMRZ(text){
+    const r0 = findMRZ0(text); if(r0 && r0.ok) return r0;
+    const L = String(text || '').split(/\n/).map(clean).filter(s => s.length >= 25);
+    let best = null;
+    for(let i = 0; i < L.length; i++){
+      const f = line2Of(L[i]); if(!f) continue;
+      if(best && f.score <= best.f.score) continue;
+      best = {f, a: L[i - 1] || ''};
+    }
+    if(!best) return r0;
+    const f = best.f, nm = nameOf(best.a, f.nat);
+    return {
+      ppn: f.no.v.replace(/</g, ''), natCode: f.nat, issuer: f.nat, sex: f.sex,
+      dob: yy(f.dob.v, false), ppe: yy(f.exp.v, true),
+      sur: nm ? nm.sur : '', given: nm ? nm.given : '', nameUnsure: true,
+      checks: {ppn: f.no.ok, dob: true, ppe: true}, ok: f.no.ok
+    };
   }
   const MON = {JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12, JANV: 1, FEVR: 2, MARS: 3, AVR: 4, MAI: 5, JUIN: 6, JUIL: 7, AOUT: 8, SEPT: 9, DEC_: 12};
   const p2 = n => (n < 10 ? '0' : '') + n;
