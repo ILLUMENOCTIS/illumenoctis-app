@@ -76,7 +76,7 @@
   IC.arrd = '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="m9 15.5 2.2-.6 2.4-2.6 1.3.3-1.3 2.4 1.9.4.6-.6.7.3-.6 1.2-1.4.3"/>';
   IC.cmpb = '<rect x="3.5" y="5" width="7.5" height="14" rx="1.5"/><rect x="13" y="5" width="7.5" height="14" rx="1.5"/>';
   const rail = document.createElement('nav');
-  rail.id = 'shrail'; rail.setAttribute('aria-label', 'Main menu');
+  rail.id = 'shrail'; rail.setAttribute('aria-label', 'Main menu'); rail.addEventListener('scroll', () => { if (rail.scrollLeft && getComputedStyle(rail).flexDirection === 'column') rail.scrollLeft = 0; }, { passive: true });
   const LH = '<svg class="shlh" viewBox="0 0 40 100" aria-hidden="true"><circle cx="20" cy="3.2" r="2.3"/><path d="M20 5.4 29.6 17H10.4Z"/><rect class="shlhlamp" x="12.6" y="17" width="14.8" height="11"/><rect x="8.4" y="28" width="23.2" height="3.5"/><path d="M13.4 31.5C12.6 50 11.2 71 9 88h22c-2.2-17-3.6-38-4.4-56.5Z"/><rect class="shlhband" x="9.8" y="56" width="20.4" height="3.2"/><path d="M6.6 88h26.8l2.6 7.6H4Z"/><rect x="1.6" y="95.6" width="36.8" height="4.4"/></svg>';
   IC.fav = '<path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z"/>';
   IC.team = IC.com;
@@ -726,7 +726,9 @@
 #shrail .shbrand:hover .shglow,#shrail .shbrand:focus-visible .shglow{opacity:1}
 #shrail .shbrand:hover .shlhlamp,#shrail .shbrand:focus-visible .shlhlamp{fill:#E3BE72}
 #shrail .shbrand:hover .shlh{filter:drop-shadow(0 0 3px rgba(227,190,114,.6))}
-#shrail{overflow-x:visible}
+/* 1.2.330 (user, 8 Dec 2026: "there's also something wrong with the left border portion" - the menu icons were cut off on the left):
+   the lighthouse beam is wider than the menu, so the menu could be scrolled sideways by a sideways swipe; it never scrolls sideways now */
+#shrail{overflow-x:hidden;overscroll-behavior-x:none}
 /* the wordmark in the top bar */
 #shwm{display:flex;align-items:center;margin-right:10px;flex:none}
 #shwm .wm{font-family:var(--disp);font-variation-settings:"opsz" 96;font-weight:400;font-size:21px;letter-spacing:.155em;text-transform:uppercase;color:var(--ink);display:inline-block;position:relative;padding:.12em 0 6px .04em;margin:0 -.155em 0 0;white-space:nowrap;line-height:1;cursor:pointer;user-select:none}
