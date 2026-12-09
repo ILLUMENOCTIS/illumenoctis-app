@@ -394,7 +394,8 @@
       const l = one('L'), r = one('R'); if(l || r) rings = [l ? 'Left: ' + l : '', r ? 'Right: ' + r : ''].filter(Boolean).join(' · ') + ' (' + U + ')'; }catch(e){}
     const hph = (c.hph && typeof c.hph === 'object') ? c.hph : {}, fph = (c.fph && typeof c.fph === 'object') ? c.fph : {};
     const hf = [[hph.l, 'Left hand · front'], [hph.r, 'Right hand · front'], [hph.lb, 'Left hand · back'], [hph.rb, 'Right hand · back'], [fph.l, 'Left foot'], [fph.r, 'Right foot']].map(x => [x[0] ? '/_blob/' + x[0] : '', x[1]]);
-    return {mline, F, ctry, pl, pr, nl, nr, pknown, ind, outd, stay, SEC, rings, hf};
+    const UW = {uw: md.uw === 'y' || md.uw === 'n' ? md.uw : '', uws: has(md.uws) ? String(md.uws) : '', bra: has(md.bra) ? String(md.bra) : '', g: c.g === 'M' || c.g === 'F' ? c.g : ''};
+    return {mline, F, ctry, pl, pr, nl, nr, pknown, ind, outd, stay, SEC, rings, hf, UW};
   }
 
   const CSS = `
@@ -427,10 +428,14 @@
 .cmpdoc .zcduo{display:grid;grid-template-columns:1fr 1fr;gap:6mm;align-items:stretch}
 .cmpdoc .zcduo.zcone{grid-template-columns:1fr}
 .cmpdoc .zcduo>.zcsec{display:flex;flex-direction:column}
-.cmpdoc .zcdates{display:grid;grid-template-columns:1fr;gap:1.8mm;flex:1}
-.cmpdoc .zcdates div{background:#F7F4F8;border-radius:1.5mm;padding:1.8mm 3.2mm;display:flex;align-items:center;justify-content:space-between}
+/* 1.2.331 (user: "the font and size and placement seems very off"): one panel like Piercings, each date set like the profile facts - label above, value below */
+.cmpdoc .zcdates{display:flex;flex-direction:column;flex:1;background:#F7F4F8;border-radius:1.5mm;padding:1mm 4mm}
+.cmpdoc .zcdates div{flex:1;display:flex;align-items:center;justify-content:space-between;gap:3mm;padding:2mm 0;border-top:1px solid #E8E3EC}
+.cmpdoc .zcdates div:first-child{border-top:0}
 .cmpdoc .zcdates span{font-size:6.5px;letter-spacing:.2em;text-transform:uppercase;color:#857D8C}
-.cmpdoc .zcdates b{font-size:11px;font-weight:600}
+.cmpdoc .zcdates p{margin:0;text-align:right}
+.cmpdoc .zcdates small{display:block;font-size:5.8px;font-weight:500;letter-spacing:.14em;color:#A79DAE;margin-bottom:.6mm}
+.cmpdoc .zcdates b{display:block;font-size:9.8px;font-weight:600}
 .cmpdoc .zcpier{display:grid;width:100%;flex:1;grid-template-columns:auto 1fr;gap:4mm;align-items:center;background:#F7F4F8;border-radius:1.5mm;padding:3mm 4mm}
 .cmpdoc .zcears{display:flex;gap:2mm}
 .cmpdoc .zcears figure{margin:0;text-align:center}
@@ -478,6 +483,11 @@
 .cmpdoc .zce{font-style:normal;color:#C9C1CD;font-weight:400}
 .cmpdoc .zcempty{border:1px dashed #DCD3DF;background:#FBF9FC}
 .cmpdoc .zcrgv{font-weight:500;font-size:7.4px}
+.cmpdoc .zcbox{display:inline-block;width:2.8mm;height:2.8mm;border:1px solid #B9AEBE;border-radius:.5mm;vertical-align:-.5mm;margin-right:1.2mm;position:relative;box-sizing:border-box}
+.cmpdoc .zcuwh{color:#857D8C;font-weight:500;margin-left:1.2mm;font-size:6.3px}
+.cmpdoc .zcyn{margin-left:3mm;color:#B9AEBE;font-weight:500}.cmpdoc .zcyn.on{color:#1D1A21;font-weight:600}
+.cmpdoc .zcbox.on{background:#6E2E5E;border-color:#6E2E5E}
+.cmpdoc .zcbox.on::after{content:'';position:absolute;left:.85mm;top:.25mm;width:.7mm;height:1.4mm;border:solid #fff;border-width:0 .3mm .3mm 0;transform:rotate(45deg)}
 .cmpdoc .zcp2 .zcg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
 .cmpdoc .zcp2 .zcg3 .zcim{aspect-ratio:4/5}
 .cmpdoc .zcp2 .zcg6{display:grid;grid-template-columns:repeat(6,1fr);gap:4mm}
@@ -570,13 +580,24 @@
         '</tbody>' + (F.pknown ? '<tfoot><tr><td>Total</td><td class="zcn">' + F.nl + '</td><td class="zcn">' + F.nr + '</td></tr></tfoot>' : '') + '</table>'
         : '<div class="zcpnone">' + (F.nl + F.nr ? 'Left ' + F.nl + ' · Right ' + F.nr + ' (spots not noted)' : 'No piercings') + '</div>') + '</div></div>';
     const D = [['Entry date', F.ind], ['Departure date', F.outd], ['Length of stay', F.stay]];
-    const stayBox = true ? '<div class="zcsec"><div class="zclab">Stay in Korea</div><div class="zcdates">' + D.map(x => '<div><span>' + x[0] + '</span><b>' + (x[1] ? H(x[1]) : E) + '</b></div>').join('') + '</div></div>' : '';
+    /* 1.2.331 (user picked A: label on the left, the value to its right, with YYYY/MM/DD above the dates) */
+    const ymd = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '/' + m[2] + '/' + m[3] : String(v || ''); };
+    const stayIn = '<div class="zcdates">' + D.map((x, k) => '<div><span>' + x[0] + '</span><p>' + (k < 2 ? '<small>YYYY/MM/DD</small>' : '') +
+      '<b>' + (x[1] ? H(k < 2 ? ymd(x[1]) : x[1]) : E) + '</b></p></div>').join('') + '</div>';
+    const stayBox = '<div class="zcsec"><div class="zclab">Stay in Korea</div>' + stayIn + '</div>';
     const grp = s => '<div class="zcgrp"><h3>' + H(s[0]) + '</h3>' + s[1].map(r => '<div class="zcrow"><i>' + r[0] + '</i><span>' + H(r[1]) + '</span><b>' + (r[2] == null ? E : H(r[2]) + '<small>' + H(r[3]) + '</small>') + '</b></div>').join('') + '</div>';
     const S = F.SEC;
     for(const s of S) if(s[0] === 'Arm & hand') s.rg = 1;
     const grp2 = s => grp(s).replace(/<\/div>$/, (s.rg ? '<div class="zcrow"><i style="visibility:hidden"></i><span>Ring size</span><b>' + (F.rings ? '<span class="zcrgv">' + H(F.rings) + '</span>' : E) + '</b></div>' : '') + '</div>');
     const left = S.filter(s => s[0] === 'Full body'), right = S.filter(s => s[0] !== 'Full body');
-    const mdH = true ? '<div class="zcsec"><div class="zclab">Measurement detail</div><div class="zcmdg"><div>' + left.map(grp2).join('') + '</div><div>' + right.map(grp2).join('<div class="zcgsp"></div>') + '</div></div></div>' : '';
+    /* 1.2.331: Underwear under Full body - the tick box for underwear jobs, underwear size, and bra size for women */
+    const uwRow = (k, v) => '<div class="zcrow"><i style="visibility:hidden"></i><span>' + k + '</span><b>' + v + '</b></div>';
+    const uwH = '<div class="zcgsp"></div><div class="zcgrp"><h3>Underwear</h3>' +
+      uwRow('Underwear jobs', [['y', 'Yes'], ['n', 'No']].map(([v, l]) => '<span class="zcyn' + (F.UW.uw === v ? ' on' : '') + '"><span class="zcbox' + (F.UW.uw === v ? ' on' : '') + '"></span>' + l + '</span>').join('')) +
+      (F.UW.g === 'M' ? uwRow('Underwear size <small class="zcuwh">S, M, L / #</small>', F.UW.uws ? H(F.UW.uws) : E)
+       : F.UW.g === 'F' ? uwRow('Underwear size <small class="zcuwh">S, M, L</small>', F.UW.uws ? H(F.UW.uws) : E) + uwRow('Bra size <small class="zcuwh">75B / 80C / 34B</small>', F.UW.bra ? H(F.UW.bra) : E)
+       : uwRow('Underwear size', E)) + '</div>';
+    const mdH = true ? '<div class="zcsec"><div class="zclab">Measurement detail</div><div class="zcmdg"><div>' + left.map(grp2).join('') + uwH + '</div><div>' + right.map(grp2).join('<div class="zcgsp"></div>') + '</div></div></div>' : '';
     const hfH = '<div class="zcsec"><div class="zclab">Hands &amp; feet</div><div class="zcg6">' + hf.map(([i, l]) => '<figure>' + pimg(i, 'zcim') + '<figcaption>' + H(l) + '</figcaption></figure>').join('') + '</div></div>';   // page 2
     const ctry = F.ctry.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(' · ');
     const p1 = '<section class="zcpg">' + top('Model profile') +

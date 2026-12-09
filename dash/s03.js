@@ -1420,9 +1420,23 @@ function bvMeasure(c){
         '<span class="mdv"><input class="mdin2" id="md-' + f + '" inputmode="decimal" autocomplete="off" ' +
         attrs + ' value="' + esc(val) + '" placeholder="—"' + roA + '><s>' + unit + '</s></span></div>';
     }).join('') + '</div></section>').join('');
+  /* 1.2.331 (user, 9 Dec 2026: "a check box to indicate the model is capable of doing underwear Field Engagements" + Underwear size
+     S, M, L / # and, for women, Bra size 75B / 80C / 34B): kept on the card in md.uw ('y' when ticked), md.uws and md.bra, as typed */
+  const roD = ro ? ' disabled title="Sign in to edit"' : '';
+  const txt = (k, label, ph) => '<div class="mdrow"><span class="mdno"></span><label class="mdnm" for="md-' + k + '">' + label + '</label>' +
+    '<span class="mdv"><input class="mdin2 mdtxt" id="md-' + k + '" autocomplete="off" data-mdbk="' + esc(c.id) + '" data-mdk="' + k + '" data-mdtxt="1" value="' + esc(md[k] || '') + '" placeholder="' + ph + '"' + roA + '><s class="mduwu">cm</s></span></div>';
+  const uw = '<section class="mdsec mdsec--uw" data-mdsk="uw"><h4>Underwear</h4><div class="mdrows">' +
+    /* 1.2.331 (user picked option A): Yes / No, the same pill buttons as the ring-size units; pressing the lit one again clears it */
+    '<div class="mdrow mduw"><span class="mdno"></span><span class="mdnm">Underwear jobs</span><span class="mdv"><span class="mduwseg" role="group" aria-label="Underwear jobs">' +
+      [['y', 'Yes'], ['n', 'No']].map(([v, l]) => '<button type="button" data-mdbk="' + esc(c.id) + '" data-mduwv="' + v + '" aria-pressed="' + (md.uw === v) + '"' + roD + '>' + l + '</button>').join('') +
+      '</span><s class="mduwu">cm</s></span></div>' +
+    (c.g === 'M' ? txt('uws', 'Underwear size', 'S, M, L / #')
+      : c.g === 'F' ? txt('uws', 'Underwear size', 'S, M, L') + txt('bra', 'Bra size', '75B / 80C / 34B')
+      : '<div class="mdrow mduwg"><span class="mdno"></span><span class="mdnm">Set Male or Female on the profile to add the sizes</span><span class="mdv"></span></div>') +
+    '</div></section>';
   return '<div class="bvprof bvmdwrap"><div class="mdtop"><b>' + filled + ' / ' + total +
     '</b> filled · ' + (ro ? 'Sign in to fill this in' : 'Saved as you type') +
-    ' · <span class="mdkey">● also on the profile</span></div>' + body + '</div>';
+    ' · <span class="mdkey">● also on the profile</span></div>' + body + uw + '</div>';
 }
 /* typing into an MD-only row keeps the value on the card, in centimetres */
 document.addEventListener('input', e => {
@@ -1434,12 +1448,25 @@ document.addEventListener('input', e => {
   const k = el.dataset.mdk, raw = el.value.trim();
   const md = Object.assign({}, (c.md && typeof c.md === 'object') ? c.md : {});
   if(raw === '') delete md[k];
+  else if(el.dataset.mdtxt) md[k] = raw.slice(0, 30).toUpperCase();      // sizes such as "M" or "75B" stay as typed
   else {
     const n = bkNum(raw);
     md[k] = n == null ? raw.slice(0, 20) : (bkLU(c) === 'in' ? inToCm(n) : n);
   }
   c.md = md;
   saveBook(bid);
+});
+/* underwear jobs: Yes / No */
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-mduwv]');
+  if(!el) return;
+  const c = BOOK.get(el.dataset.mdbk); if(!c) return;
+  if(!SIGNED()){ nudgeSignIn(); return; }
+  const md = Object.assign({}, (c.md && typeof c.md === 'object') ? c.md : {});
+  const v = el.dataset.mduwv;
+  if(md.uw === v) delete md.uw; else md.uw = v;
+  c.md = md; saveBook(c.id);
+  el.parentNode.querySelectorAll('[data-mduwv]').forEach(b => b.setAttribute('aria-pressed', String(md.uw === b.dataset.mduwv)));
 });
 /* the figures under the name and the count follow the rows as they are typed */
 document.addEventListener('input', e => {
@@ -1451,7 +1478,7 @@ document.addEventListener('input', e => {
   if(mx && el.dataset.bf) mx.innerHTML = bvFigures(c);
   const wrap = el.closest('.bvmdwrap'), b = wrap.querySelector('.mdtop b');
   if(b){
-    const ins = [...wrap.querySelectorAll('.mdin2')];
+    const ins = [...wrap.querySelectorAll('.mdin2:not(.mdtxt)')];
     b.textContent = ins.filter(x => x.value.trim() !== '').length + ' / ' + ins.length;
   }
 });

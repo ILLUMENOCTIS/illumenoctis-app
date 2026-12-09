@@ -52,6 +52,13 @@ section.card{background:var(--surf);border:1px solid var(--line);border-radius:1
 .row .in{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:8px;padding:3px 7px;background:var(--soft)}
 .row .in input{width:100%;border:0;background:none;font:600 13.5px Inter,sans-serif;color:var(--ink);outline:none;text-align:right;min-width:0}
 .row .in em{font-style:normal;font-size:11px;color:var(--mut)}
+.uwmd{border-bottom:0}
+.uwmd [hidden]{display:none!important}
+.uwmd .uwseg{margin:0;justify-self:end}
+.uwmd .uwseg button{padding:4px 12px}
+.uwh{font-style:normal;font-size:11px;color:var(--mut);margin-left:4px}
+.uwmd .in input{text-transform:uppercase}
+.uwnote{margin:8px 0 0;font-size:12px;color:var(--mut);font-style:italic}
 .mdb2 circle{fill:#6B2A63}.mdb2 text{fill:#fff;font-weight:700;text-anchor:middle;font-family:Inter,sans-serif}
 .mdl2{fill:#3B3340;font-family:Inter,sans-serif}
 .ph{display:grid;gap:10px;padding:14px 16px;grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -190,6 +197,13 @@ body.sent .wrap>*:not(.done-msg){display:none}body.sent .done-msg{display:block}
     <span>Weight</span><span class="seg" data-u="wu"><button aria-pressed="true" data-v="kg">kg</button><button data-v="lb">lb</button></span>
     <span>Shoe</span><span class="seg" data-u="su"><button aria-pressed="true" data-v="EU">EU</button><button data-v="US">US</button><button data-v="mm">mm</button></span></div>
   <div class="mdgrid" id="mdgrid"></div>
+  <!-- 1.2.331 (9 Dec 2026): underwear jobs Yes / No and the sizes - which sizes show follows her Gender -->
+  <div class="md uwmd" id="uwmd"><h3>Underwear</h3><div class="rows">
+    <div class="row"><i></i><span>Underwear jobs</span><span class="seg uwseg" role="group" aria-label="Underwear jobs"><button type="button" data-uw="y" aria-pressed="false">Yes</button><button type="button" data-uw="n" aria-pressed="false">No</button></span><input type="hidden" data-c data-k="uw" id="uw"></div>
+    <div class="row" id="uwsr"><i></i><span>Underwear size <em class="uwh" id="uwsh">S, M, L</em></span><span class="in"><input data-c data-k="uws" id="uws" placeholder="S, M, L" autocomplete="off" aria-label="Underwear size"></span></div>
+    <div class="row" id="brar"><i></i><span>Bra size <em class="uwh">75B / 80C / 34B</em></span><span class="in"><input data-c data-k="bra" id="bra" placeholder="75B" autocomplete="off" aria-label="Bra size"></span></div>
+    <p class="uwnote" id="uwnote">Choose her Gender in Profile to add the sizes.</p>
+  </div></div>
 </section>
 
 <section class="card" id="s-photos"><div class="ch"><h2>Photos</h2><small>tap a box to add a photo · JPG, PNG or HEIC · up to 30 MB</small></div>
@@ -345,7 +359,7 @@ document.addEventListener('input', e => { const i = e.target.closest && e.target
 
 /* ---------- filled count, draft kept in this browser ---------- */
 function count(){
-  const f = [...document.querySelectorAll('#main [data-c]')], d = [...document.querySelectorAll('#main .drop')];
+  const f = [...document.querySelectorAll('#main [data-c]')].filter(x => !x.closest('[hidden]')), d = [...document.querySelectorAll('#main .drop')];
   const n = f.filter(x => String(x.value || '').trim()).length + d.filter(x => x.classList.contains('done')).length + (ct.querySelector('.chip') ? 1 : 0) + (EAR.l.concat(EAR.r).some(Boolean) ? 1 : 0);
   const t = f.length + d.length + 2;
   $('pbar').style.width = Math.round(n / t * 100) + '%'; $('ptxt').textContent = n + ' of ' + t + ' filled';
@@ -358,6 +372,9 @@ function fields(){
   const o = {};
   document.querySelectorAll('#main [data-k]').forEach(i => { if(i.dataset.k !== 'nm' && i.dataset.k !== 'ag') o[i.dataset.k] = i.value.trim(); });
   for(const k of ['ht', 'bu', 'wa', 'hp', 'eu', 'us', 'wt'].concat(MDK)) if(VAL[k] != null) o[k] = VAL[k];
+  if(o.g !== 'F') delete o.bra;
+  if(o.g !== 'F' && o.g !== 'M') delete o.uws;
+  if(o.uws) o.uws = o.uws.toUpperCase(); if(o.bra) o.bra = o.bra.toUpperCase();
   o.bn = [...ct.querySelectorAll('.chip')].map(c => c.dataset.v);
   if(EAR.touched || EAR.l.concat(EAR.r).some(Boolean)){ o.pll = earWrite(EAR.l); o.prl = earWrite(EAR.r); o.pln = String(EAR.l.reduce((a, b) => a + b, 0)); o.prn = String(EAR.r.reduce((a, b) => a + b, 0)); }
   return o;
@@ -369,6 +386,8 @@ function msg(t){ $('msg').textContent = t || ''; }
 /* ---------- fill in what MDI already knows ---------- */
 function fill(have, draft){
   const v = Object.assign({}, have, (draft && draft.f) || {});
+  const hm = have.md && typeof have.md === 'object' ? have.md : {};
+  for(const k of ['uw', 'uws', 'bra']) if((v[k] == null || v[k] === '') && hm[k] != null && hm[k] !== '') v[k] = hm[k];
   document.querySelectorAll('#main [data-k]').forEach(i => { const x = v[i.dataset.k]; if(x != null && x !== '') i.value = String(x); });
   for(const k of ['ht', 'bu', 'wa', 'hp', 'eu', 'us', 'wt']){ const x = parseFloat(v[k]); if(!isNaN(x)) VAL[k] = x; }
   const md = Object.assign({}, have.md || {}); if(draft && draft.f) for(const k of MDK) if(draft.f[k] != null) md[k] = draft.f[k];
@@ -378,7 +397,18 @@ function fill(have, draft){
   EAR.l = earParse(v.pll); EAR.r = earParse(v.prl);
   if(v.ttn == null && have.ttn == null) $('ttn').value = '';
   if(v.dob) ageFromDob();
+  uwPaint();
 }
+/* underwear: Yes / No (pressing the lit one again clears it); the sizes follow her Gender */
+function uwPaint(){
+  const g = (document.querySelector('#main [data-k="g"]') || {}).value || '';
+  $('uwsr').hidden = !g; $('brar').hidden = g !== 'F'; $('uwnote').hidden = !!g;
+  $('uwsh').textContent = g === 'M' ? 'S, M, L / #' : 'S, M, L'; $('uws').placeholder = g === 'M' ? 'S, M, L / #' : 'S, M, L';
+  document.querySelectorAll('[data-uw]').forEach(b => b.setAttribute('aria-pressed', String($('uw').value === b.dataset.uw)));
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-uw]'); if(!b) return; e.preventDefault();
+  $('uw').value = $('uw').value === b.dataset.uw ? '' : b.dataset.uw; uwPaint(); count(); save(); });
+document.addEventListener('change', e => { if(e.target && e.target.matches && e.target.matches('#main [data-k="g"]')){ uwPaint(); count(); save(); } });
 function markUploaded(upl){
   for(const [slot, x] of Object.entries(upl || {})){
     const d = document.querySelector('.drop[data-slot="' + slot + '"]'); if(!d || !x) continue;
