@@ -124,7 +124,7 @@
       '<div class="cmpang">' + ANG.map(([k, l]) => slotH(c, k, l, o.a[k])).join('') + '</div>' +
       '<div class="cmplab">Video</div>' +
       '<div class="cmpvid"><div class="cmpvf">' + slotH(c, 'v', 'Video', o.v, true) + vfile + '</div>' + vl + '</div>' +
-      '<div class="cmpbtns"><button type="button" class="cmpbtn" data-cmpdl>Download PDF</button><button type="button" class="cmpbtn o" data-cmppv>Preview</button></div>' +
+      '<div class="cmpbtns"><button type="button" class="cmpbtn" data-cmpdl>Download PDF</button><button type="button" class="cmpbtn" data-cmpjpg>Download JPG</button><button type="button" class="cmpbtn o" data-cmppv>Preview</button></div>' +
       '<p class="cmpmsg" aria-live="polite"></p><p class="cmphint cmpkeep" aria-live="polite">' + (PDFREL.has(c.id) ? '✓ Kept in her Dropbox folder › ' + H(PDFREL.get(c.id).replace(/\//g, ' › ')) + ' <button type="button" class="cmpbtn o" data-cmpcl>Copy client link</button>' : '') + '</p>' +
       '<p class="cmpnote">Only where each file is gets saved on her card — the photos and video stay in her folder.</p></div>';
   }
@@ -181,6 +181,7 @@
       setLink(c, v, ''); bvSideRefresh(true); return; }
     if(t.closest('[data-cmpmk]')){ e.stopPropagation(); makeLink(c, compOf(c).v); return; }
     if(t.closest('[data-cmpdl]')){ e.stopPropagation(); run(c, 'pdf', t.closest('[data-cmpdl]')); return; }
+    if(t.closest('[data-cmpjpg]')){ e.stopPropagation(); run(c, 'jpg', t.closest('[data-cmpjpg]')); return; }
     if(t.closest('[data-cmpcl]')){ e.stopPropagation(); clientLink(c); return; }
     if(t.closest('[data-cmppv]')){ e.stopPropagation(); run(c, 'pv', t.closest('[data-cmppv]')); return; }
   }, true);
@@ -344,7 +345,7 @@
       '<g fill="none" stroke="#6A5862" stroke-width="1.3" stroke-linecap="round">' + lines + '</g></g>' +
       PTS.map(([x, y], i) => { const X = flip ? 90 - x : x, k = n[i] || 0;
         return '<g transform="translate(' + X + ',' + y + ')">' + (k ? '<circle r="8.5" fill="#6E2E5E" stroke="#fff" stroke-width="1.2"/><text y="3.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="9" fill="#fff">' + LT[i] + '</text>' +
-          (k > 1 ? '<g transform="translate(8,-8)"><circle r="5.6" fill="#E07B1A" stroke="#fff" stroke-width="1"/><text y="2.4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7" fill="#fff">' + k + '</text></g>' : '') : '<circle r="1.6" fill="#D8CFD9"/>') + '</g>'; }).join('') + '</svg>';
+          (k > 1 ? '<g transform="translate(8,-8)"><circle r="5.6" fill="#E07B1A" stroke="#fff" stroke-width="1"/><text y="2.4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7" fill="#fff">' + k + '</text></g>' : '') : '<circle r="6.2" fill="#fff" stroke="#B9AEBE" stroke-width="1"/><text y="2.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7" fill="#8A7F90">' + LT[i] + '</text>') + '</g>'; }).join('') + '</svg>';
   }
   const dParse = v => { const m = String(v || '').trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null; };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -358,7 +359,7 @@
     const eu = num(c.eu);
     const shoe = su === 'mm' ? (eu != null ? [String(euToMm(eu)), 'mm'] : null) : su === 'us' ? (has(c.us) ? [String(c.us), 'US'] : eu != null ? [String(Math.round((eu - (g === 'M' ? 33 : 31)) * 10) / 10), 'US'] : null)
       : (eu != null ? [String(c.eu), 'EU'] : has(c.us) ? [String(c.us), 'US'] : null);
-    const mline = [['Height', L(c.ht)], [g === 'M' ? 'Chest' : 'Bust', L(c.bu)], ['Waist', L(c.wa)], ['Hips', L(c.hp)], ['Shoe', shoe]].filter(x => x[1]);
+    const mline = [['Height', L(c.ht)], [g === 'M' ? 'Chest' : 'Bust', L(c.bu)], ['Waist', L(c.wa)], ['Hips', L(c.hp)], ['Shoe', shoe]];   // 1.2.331: every part shows, empty ones as a dash
     let age = ''; try{ age = ageFrom(c.dob); }catch(e){} if(age === '' || age == null) age = has(c.age) ? String(c.age) : '';
     const kg = num(c.wt);
     const wt = kg == null ? '' : wu === 'lb' ? Math.round(kg / 0.45359237) + ' lb' : kg + ' kg';
@@ -371,9 +372,11 @@
     let ctry = []; try{ ctry = beenList(c); }catch(e){}
     const ind = has(c.ind) ? dWords(c.ind) : '', outd = has(c.outd) ? dWords(c.outd) : '';
     const a = dParse(c.ind), b = dParse(c.outd);
-    const stay = has(c.stay) ? String(c.stay) : a && b && b > a ? (Math.round((b - a) / 86400000) + 1) + ' days' : has(c.avd) ? c.avd + ' days' : '';
-    const F = [['Age', age], ['Nationality', has(c.nat) ? cap1(c.nat) : ''], ['Experience', has(c.exp) ? String(c.exp) : ''], ['Eye color', has(c.ecol) ? cap1(c.ecol) : ''],
-      ['Hair', [has(c.hcol) ? cap1(c.hcol) : '', has(c.htyp) ? cap1(c.htyp) : ''].filter(Boolean).join(' · ')], ['Weight', wt], ['Tattoos', tat], ['Piercings', pier]].filter(x => x[1] !== '' && x[1] != null);
+    const dd = v => /day/i.test(String(v)) ? String(v).replace(/days?/i, 'days').replace(/\s+/g, ' ').trim() : String(v).trim() + ' days';   /* "90 Days days" -> "90 days" */
+    const stay = has(c.stay) ? dd(c.stay) : a && b && b > a ? (Math.round((b - a) / 86400000) + 1) + ' days' : has(c.avd) ? dd(c.avd) : '';
+    const gw = c.g === 'M' ? 'Male' : c.g === 'F' ? 'Female' : '';   /* 1.2.331 (user: "I need a slot to indicate the Gender Male/Female") */
+    const F = [['Gender', gw], ['Age', age], ['Nationality', has(c.nat) ? cap1(c.nat) : ''], ['Experience', has(c.exp) ? String(c.exp) : ''], ['Eye color', has(c.ecol) ? cap1(c.ecol) : ''],
+      ['Hair', [has(c.hcol) ? cap1(c.hcol) : '', has(c.htyp) ? cap1(c.htyp) : ''].filter(Boolean).join(' · ')], ['Weight', wt], ['Tattoos', tat], ['Piercings', pier]];
     /* measurement detail: the rows that are filled in */
     const md = (c.md && typeof c.md === 'object') ? c.md : {};
     const SEC = (typeof BVMDSEC !== 'undefined' ? BVMDSEC : []).map(([key, title, pic, list]) => [key === 'fb' ? 'Full body' : title, list.map(([nums, nm0, f]) => {
@@ -382,15 +385,15 @@
       if(f === 'wt'){ if(kg != null){ v = String(wu === 'lb' ? Math.round(kg / 0.45359237) : kg); u = wu; } }
       else if(f === 'eu'){ if(shoe){ v = shoe[0]; u = shoe[1]; } }
       else { const raw = typeof BVMDCARD !== 'undefined' && BVMDCARD[f] ? c[f] : md[f]; const x = num(raw); v = x == null ? (has(raw) ? String(raw) : null) : String(lu === 'in' ? cmToIn(x) : x); }
-      return v == null ? null : [nums[0], name, v, u];
-    }).filter(Boolean)]);
+      return [nums[0], name, v, u];
+    })]);
     let rings = '';
     try{ const R = (c.ring && typeof c.ring === 'object') ? c.ring : {}; const U = {us: 'US', eu: 'EU', jp: 'JP', uk: 'UK', mm: 'mm'}[c.ringu] || 'US';
       const F5 = [['t', 'Thumb'], ['i', 'Index'], ['m', 'Middle'], ['r', 'Ring'], ['p', 'Little']];
       const one = s => { const r = R[s] || {}; return F5.filter(([k]) => has(r[k])).map(([k, n]) => n + ' ' + r[k]).join(', '); };
       const l = one('L'), r = one('R'); if(l || r) rings = [l ? 'Left: ' + l : '', r ? 'Right: ' + r : ''].filter(Boolean).join(' · ') + ' (' + U + ')'; }catch(e){}
     const hph = (c.hph && typeof c.hph === 'object') ? c.hph : {}, fph = (c.fph && typeof c.fph === 'object') ? c.fph : {};
-    const hf = [[hph.l, 'Left hand · front'], [hph.r, 'Right hand · front'], [hph.lb, 'Left hand · back'], [hph.rb, 'Right hand · back'], [fph.l, 'Left foot'], [fph.r, 'Right foot']].filter(x => x[0]).map(x => ['/_blob/' + x[0], x[1]]);
+    const hf = [[hph.l, 'Left hand · front'], [hph.r, 'Right hand · front'], [hph.lb, 'Left hand · back'], [hph.rb, 'Right hand · back'], [fph.l, 'Left foot'], [fph.r, 'Right foot']].map(x => [x[0] ? '/_blob/' + x[0] : '', x[1]]);
     return {mline, F, ctry, pl, pr, nl, nr, pknown, ind, outd, stay, SEC, rings, hf};
   }
 
@@ -431,7 +434,8 @@
 .cmpdoc .zcpier{display:grid;width:100%;flex:1;grid-template-columns:auto 1fr;gap:4mm;align-items:center;background:#F7F4F8;border-radius:1.5mm;padding:3mm 4mm}
 .cmpdoc .zcears{display:flex;gap:2mm}
 .cmpdoc .zcears figure{margin:0;text-align:center}
-.cmpdoc .zcear{width:17mm;height:23.8mm;position:relative}
+.cmpdoc .zcear{width:20mm;height:28mm;position:relative}
+.cmpdoc .zcptab th.zcn,.cmpdoc .zcptab td.zcn{width:11mm}
 .cmpdoc .zcears figcaption{font-size:6.5px;letter-spacing:.2em;text-transform:uppercase;color:#857D8C;font-weight:600;margin-top:1mm}
 .cmpdoc .zcptab{width:100%;border-collapse:collapse;font-size:8.5px}
 .cmpdoc .zcptab th{font-size:6.5px;letter-spacing:.2em;text-transform:uppercase;color:#857D8C;font-weight:600;text-align:left;padding:0 0 1.6mm;border-bottom:1px solid #E2DBE5}
@@ -471,6 +475,20 @@
 .cmpdoc.zcshot [data-pimg] img{visibility:hidden}
 .cmpdoc .zcvpi{border-radius:1.5mm}
 .cmpdoc.zccap{left:0;top:0;z-index:-5;pointer-events:none}
+.cmpdoc .zce{font-style:normal;color:#C9C1CD;font-weight:400}
+.cmpdoc .zcempty{border:1px dashed #DCD3DF;background:#FBF9FC}
+.cmpdoc .zcrgv{font-weight:500;font-size:7.4px}
+.cmpdoc .zcp2 .zcg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.cmpdoc .zcp2 .zcg3 .zcim{aspect-ratio:4/5}
+.cmpdoc .zcp2 .zcg6{display:grid;grid-template-columns:repeat(6,1fr);gap:4mm}
+.cmpdoc .zcp2 figure{margin:0}
+.cmpdoc .zcp2 figcaption{font-size:6.3px;letter-spacing:.16em;text-transform:uppercase;color:#4E4755;font-weight:600;margin-top:1.4mm;text-align:center;white-space:nowrap}
+.cmpdoc .zcp2 .zcim{border-radius:1.2mm}
+.cmpdoc .zcp2 .zcsec{margin-top:5mm}
+.cmpdoc .zcp2 .zcv2{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;align-items:center;text-align:left}
+.cmpdoc .zcp2 .zcv2 .zcvt{grid-column:2/4}
+.cmpdoc .zcvid.zcv2 .zcfr{width:auto;aspect-ratio:16/9;border-radius:1.2mm}
+.cmpdoc .zcvid.zcv2 .zcfr.zcempty{background:#FBF9FC}
 `;
   function addCss(){
     if(document.getElementById('cmpdoccss')) return;
@@ -531,8 +549,8 @@
     let heroU = await urlOf(c, o.m);
     if(!heroU){ try{ heroU = bkPhoto(c) || ''; }catch(e){} }
     const hero = await ph(heroU);
-    const hf = []; for(const [u, l] of F.hf) hf.push([await ph(u), l]);
-    const angles = []; for(const [k, l] of ANG){ if(!o.a[k]) continue; say('Gathering the photos… ' + l); const u = await urlOf(c, o.a[k]); if(u) angles.push([await ph(u), l]); }
+    const hf = []; for(const [u, l] of F.hf) hf.push([u ? await ph(u) : -1, l]);
+    const angles = []; for(const [k, l] of ANG){ let i = -1; if(o.a[k]){ say('Gathering the photos… ' + l); const u = await urlOf(c, o.a[k]); if(u) i = await ph(u); } angles.push([i, l]); }
     let vid = null;
     /* 1.2.303: the video file first (its view-only Dropbox link, made now if it has none), then the pasted link */
     let vurl = o.v && o.vl && o.vlr === o.v.r ? o.vl : '';
@@ -540,40 +558,42 @@
     if(!vurl) vurl = o.vx || '';
     if(o.v || vurl){ say('Reading the video…'); const u = await urlOf(c, o.v); const pv = await poster(u); if(pv.pic) PICS.push(pv.pic); vid = {pic: pv.pic ? PICS.length - 1 : -1, len: pv.len, url: vurl}; }
     const earL = PICS.push(await svgPic(earSvg(F.pl, true))) - 1, earR = PICS.push(await svgPic(earSvg(F.pr, false))) - 1;
-    const pimg = (i, cls) => '<div class="' + cls + '" data-pimg="' + i + '"' + (PICS[i] && PICS[i].fit ? '' : '') + '>' + (PICS[i] ? '<img alt="" src="' + PICS[i].data + '">' : '') + '</div>';
-    const page2 = angles.length || vid;
-    const pages = page2 ? 2 : 1;
+    const pimg = (i, cls) => i < 0 || !PICS[i] ? '<div class="' + cls + ' zcempty"></div>' : '<div class="' + cls + '" data-pimg="' + i + '">' + '<img alt="" src="' + PICS[i].data + '">' + '</div>';
+    const E = '<em class="zce">—</em>';
+    const page2 = true, pages = 2;   // 1.2.331: page 2 always (photos and video, empty boxes until they come)
     const top = r => '<div class="zctop"><div class="zcbrand">MDI MODEL MANAGEMENT<small>Seoul · South Korea</small></div><div class="zcref">' + r + '</div></div>';
-    const cell = v => '<td class="n' + (v ? '' : ' z') + '">' + (v || '–') + '</td>';
-    const rows = SPOTS.map((s, i) => [i, s, F.pl[i], F.pr[i]]).filter(r => r[2] || r[3]);
-    const pierBox = !F.pknown ? '' : '<div class="zcsec"><div class="zclab">Piercings</div><div class="zcpier"><div class="zcears"><figure>' + pimg(earL, 'zcear') + '<figcaption>Left</figcaption></figure><figure>' + pimg(earR, 'zcear') + '<figcaption>Right</figcaption></figure></div>' +
-      (rows.length ? '<table class="zcptab"><thead><tr><th>Spot</th><th class="zcn">Left</th><th class="zcn">Right</th></tr></thead><tbody>' +
+    const cell = v => '<td class="zcn">' + (v ? v : E) + '</td>';
+    const rows = SPOTS.map((s, i) => [i, s, F.pl[i], F.pr[i]]);
+    const pierBox = '<div class="zcsec"><div class="zclab">Piercings</div><div class="zcpier"><div class="zcears"><figure>' + pimg(earL, 'zcear') + '<figcaption>Left</figcaption></figure><figure>' + pimg(earR, 'zcear') + '<figcaption>Right</figcaption></figure></div>' +
+      (true ? '<table class="zcptab"><thead><tr><th>Spot</th><th class="zcn">Left</th><th class="zcn">Right</th></tr></thead><tbody>' +
         rows.map(r => '<tr><td><i>' + LT[r[0]] + '</i>' + H(r[1]) + '</td>' + cell(r[2]) + cell(r[3]) + '</tr>').join('') +
-        '</tbody><tfoot><tr><td>Total</td><td class="zcn">' + F.nl + '</td><td class="zcn">' + F.nr + '</td></tr></tfoot></table>'
+        '</tbody>' + (F.pknown ? '<tfoot><tr><td>Total</td><td class="zcn">' + F.nl + '</td><td class="zcn">' + F.nr + '</td></tr></tfoot>' : '') + '</table>'
         : '<div class="zcpnone">' + (F.nl + F.nr ? 'Left ' + F.nl + ' · Right ' + F.nr + ' (spots not noted)' : 'No piercings') + '</div>') + '</div></div>';
-    const D = [['Entry date', F.ind], ['Departure date', F.outd], ['Length of stay', F.stay]].filter(x => x[1]);
-    const stayBox = D.length ? '<div class="zcsec"><div class="zclab">Stay in Korea</div><div class="zcdates">' + D.map(x => '<div><span>' + x[0] + '</span><b>' + H(x[1]) + '</b></div>').join('') + '</div></div>' : '';
-    const grp = s => '<div class="zcgrp"><h3>' + H(s[0]) + '</h3>' + s[1].map(r => '<div class="zcrow"><i>' + r[0] + '</i><span>' + H(r[1]) + '</span><b>' + H(r[2]) + '<small>' + H(r[3]) + '</small></b></div>').join('') + '</div>';
-    const S = F.SEC.filter(s => s[1].length || (s[0] === 'Arm & hand' && F.rings));
-    for(const s of S) if(s[0] === 'Arm & hand' && F.rings) s.rg = 1;
-    const grp2 = s => grp(s).replace(/<\/div>$/, (s.rg ? '<div class="zcrow zcrg">Ring size · ' + H(F.rings) + '</div>' : '') + '</div>');
+    const D = [['Entry date', F.ind], ['Departure date', F.outd], ['Length of stay', F.stay]];
+    const stayBox = true ? '<div class="zcsec"><div class="zclab">Stay in Korea</div><div class="zcdates">' + D.map(x => '<div><span>' + x[0] + '</span><b>' + (x[1] ? H(x[1]) : E) + '</b></div>').join('') + '</div></div>' : '';
+    const grp = s => '<div class="zcgrp"><h3>' + H(s[0]) + '</h3>' + s[1].map(r => '<div class="zcrow"><i>' + r[0] + '</i><span>' + H(r[1]) + '</span><b>' + (r[2] == null ? E : H(r[2]) + '<small>' + H(r[3]) + '</small>') + '</b></div>').join('') + '</div>';
+    const S = F.SEC;
+    for(const s of S) if(s[0] === 'Arm & hand') s.rg = 1;
+    const grp2 = s => grp(s).replace(/<\/div>$/, (s.rg ? '<div class="zcrow"><i style="visibility:hidden"></i><span>Ring size</span><b>' + (F.rings ? '<span class="zcrgv">' + H(F.rings) + '</span>' : E) + '</b></div>' : '') + '</div>');
     const left = S.filter(s => s[0] === 'Full body'), right = S.filter(s => s[0] !== 'Full body');
-    const mdH = S.length ? '<div class="zcsec"><div class="zclab">Measurement detail</div><div class="zcmdg"><div>' + left.map(grp2).join('') + '</div><div>' + right.map(grp2).join('<div class="zcgsp"></div>') + '</div></div></div>' : '';
-    const hfH = hf.length ? '<div class="zcsec"><div class="zclab">Hands &amp; feet</div><div class="zchf">' + hf.map(([i, l]) => '<figure>' + pimg(i, 'zcim') + '<figcaption>' + H(l) + '</figcaption></figure>').join('') + '</div></div>' : '';
+    const mdH = true ? '<div class="zcsec"><div class="zclab">Measurement detail</div><div class="zcmdg"><div>' + left.map(grp2).join('') + '</div><div>' + right.map(grp2).join('<div class="zcgsp"></div>') + '</div></div></div>' : '';
+    const hfH = '<div class="zcsec"><div class="zclab">Hands &amp; feet</div><div class="zcg6">' + hf.map(([i, l]) => '<figure>' + pimg(i, 'zcim') + '<figcaption>' + H(l) + '</figcaption></figure>').join('') + '</div></div>';   // page 2
     const ctry = F.ctry.map(x => x.c + (x.t ? ' (' + x.t + ')' : '')).join(' · ');
     const p1 = '<section class="zcpg">' + top('Model profile') +
       '<div class="zchero">' + pimg(hero, 'zcph') + '<div><h1>' + H(nm(c)) + '</h1>' + (has(c.ag) ? '<div class="zcagy">Mother agency · <b>' + H(c.ag) + '</b></div>' : '') +
-      (F.mline.length ? '<div class="zcmline">' + F.mline.map(([k, v]) => '<span><i>' + k + '</i>' + H(v[0]) + '<u>' + v[1] + '</u></span>').join('') + '</div>' : '') +
-      '<div class="zcfacts">' + F.F.map(([k, v]) => '<div class="zcf"><span>' + k + '</span><b>' + H(v) + '</b></div>').join('') +
-      (ctry ? '<div class="zcf zcw"><span>Countries worked in</span><b>' + H(ctry) + '</b></div>' : '') + '</div></div></div>' +
-      (pierBox || stayBox ? '<div class="zcduo' + (pierBox && stayBox ? '' : ' zcone') + '">' + pierBox + stayBox + '</div>' : '') +
-      mdH + hfH +
+      '<div class="zcmline">' + F.mline.map(([k, v]) => '<span><i>' + k + '</i>' + (v ? H(v[0]) + '<u>' + v[1] + '</u>' : E) + '</span>').join('') + '</div>' +
+      '<div class="zcfacts">' + F.F.map(([k, v]) => '<div class="zcf"><span>' + k + '</span><b>' + (v ? H(v) : E) + '</b></div>').join('') +
+      '<div class="zcf"><span>Countries worked in</span><b>' + (ctry ? H(ctry) : E) + '</b></div>' + '</div></div></div>' +
+      '<div class="zcduo">' + pierBox + stayBox + '</div>' +
+      mdH +
       '<div class="zcfoot"><span>MDI Model Management · mdient.com · +82-2-2068-4431</span><span>1 / ' + pages + '</span></div></section>';
-    const p2 = !page2 ? '' : '<section class="zcpg">' + top(H(nm(c)) + '<br>Photos &amp; video') +
-      (angles.length ? '<div class="zclab">Profile photos</div><div class="zcgal">' + angles.map(([i, l]) => '<figure>' + pimg(i, 'zcim') + '<figcaption>' + H(l) + '</figcaption></figure>').join('') + '</div>' : '') +
-      (vid ? '<div class="zcsec"><div class="zclab">Video</div><div class="zcvid"><div class="zcfr" data-link="v">' + (vid.pic >= 0 ? pimg(vid.pic, 'zcvpi') : '') + '<span class="zcplay"></span>' + (vid.len ? '<span class="zclen">' + vid.len + '</span>' : '') + '</div>' +
-        '<div class="zcvt"><h4>Introduction video</h4><p>' + (vid.url ? 'Click the picture to watch it in your browser' : 'Video link to follow') + '</p>' + (vid.url ? '<span class="zcgo" data-link="v">Watch video</span>' : '') + '</div></div></div>' : '') +
-      (angles.length ? '<div class="zcnote">All photos are kept at high resolution — zoom in on any of them to see the detail.</div>' : '') +
+    /* 1.2.331 (user, 8 Dec 2026: "show every part" / "the second page photo section seems a little messy"): one grid - the 6 angles 3 x 2
+       across the full width, hands & feet 6 in a row, the video in the first column with its title beside it */
+    const p2 = '<section class="zcpg zcp2">' + top(H(nm(c)) + '<br>Photos &amp; video') +
+      '<div class="zclab">Profile photos</div><div class="zcg3">' + angles.map(([i, l]) => '<figure>' + pimg(i, 'zcim') + '<figcaption>' + H(l) + '</figcaption></figure>').join('') + '</div>' +
+      hfH +
+      '<div class="zcsec"><div class="zclab">Introduction video</div><div class="zcv2 zcvid"><div class="zcfr' + (vid ? '' : ' zcempty') + '" data-link="v">' + (vid && vid.pic >= 0 ? pimg(vid.pic, 'zcvpi') : '') + (vid ? '<span class="zcplay"></span>' + (vid.len ? '<span class="zclen">' + vid.len + '</span>' : '') : '') + '</div>' +
+        '<div class="zcvt"><h4>Introduction video</h4><p>' + (vid && vid.url ? 'Click the picture to watch it in your browser' : 'Video link to follow') + '</p>' + (vid && vid.url ? '<span class="zcgo" data-link="v">Watch video</span>' : '') + '</div></div></div>' +
       '<div class="zcfoot"><span>MDI Model Management · mdient.com</span><span>2 / 2</span></div></section>';
     const box = document.createElement('div'); box.className = 'cmpdoc'; box.innerHTML = p1 + p2;
     document.body.appendChild(box);
@@ -628,6 +648,40 @@
     return doc.output('blob');
   }
 
+  /* 1.2.331 (user, 9 Dec 2026: "allow me to download as a jpg, pdf file"): each page as a JPG - the page drawn at 3x, the photos
+     then drawn on top from the originals (cropped to their box, rounded corners), the play button on the video picture */
+  async function toJpgs(B, say){
+    const h2c = await bvLib('h2c');
+    const pgs = [...B.box.querySelectorAll('.zcpg')], out = [];
+    B.box.classList.add('zcshot', 'zccap');
+    try{
+      for(let n = 0; n < pgs.length; n++){
+        say('Making the JPG… page ' + (n + 1) + ' of ' + pgs.length);
+        pgs.forEach((p, i) => { p.style.display = i === n ? '' : 'none'; });
+        const pg = pgs[n], R = pg.getBoundingClientRect(), S = 3;
+        const cv = await h2c(pg, {scale: S, backgroundColor: '#ffffff', logging: false, useCORS: false, scrollX: 0, scrollY: 0, width: R.width, height: R.height, windowWidth: Math.max(window.innerWidth, 1000), windowHeight: Math.max(window.innerHeight, 1300)});
+        const x2 = cv.getContext('2d'); x2.setTransform(1, 0, 0, 1, 0, 0);   // html2canvas leaves its own 3x scale on the context
+        for(const el of pg.querySelectorAll('[data-pimg]')){
+          const p = B.PICS[+el.dataset.pimg]; if(!p) continue;
+          const r = el.getBoundingClientRect(); if(!r.width || !r.height) continue;
+          const x = (r.left - R.left) * S, y = (r.top - R.top) * S, w = r.width * S, h = r.height * S;
+          const img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = p.data; }); if(!img) continue;
+          const contain = el.classList.contains('zcear'), sc = contain ? Math.min(w / img.width, h / img.height) : Math.max(w / img.width, h / img.height);
+          const iw = img.width * sc, ih = img.height * sc, rad = (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) * S;
+          x2.save(); x2.beginPath(); if(x2.roundRect) x2.roundRect(x, y, w, h, rad); else x2.rect(x, y, w, h); x2.clip();
+          x2.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); x2.restore();
+        }
+        if(B.vid && B.vid.pic >= 0) for(const el of pg.querySelectorAll('.zcvid .zcfr')){
+          const r = el.getBoundingClientRect(), x = (r.left - R.left) * S, y = (r.top - R.top) * S, w = r.width * S, h = r.height * S, mm = R.width * S / 210;
+          x2.fillStyle = '#fff'; x2.beginPath(); x2.arc(x + w / 2, y + h / 2, 7 * mm, 0, 7); x2.fill();
+          x2.fillStyle = '#6E2E5E'; x2.beginPath(); x2.moveTo(x + w / 2 - 1.8 * mm, y + h / 2 - 3 * mm); x2.lineTo(x + w / 2 - 1.8 * mm, y + h / 2 + 3 * mm); x2.lineTo(x + w / 2 + 2.8 * mm, y + h / 2); x2.fill();
+        }
+        out.push(await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.95)));
+      }
+    } finally { B.box.classList.remove('zcshot', 'zccap'); pgs.forEach(p => { p.style.display = ''; }); }
+    return out;
+  }
+
   /* 1.2.303 (user, 27 Nov 2026: "what if I want to send this completed file with images/videos for them to view? and keep as a file?"
      - "to clients"): every PDF made is also kept in her Dropbox folder (1. BOOK › Comp sheet; a new version never replaces an older
      one), and "Copy client link" gives a view-only link to that one PDF - for an email instead of a big attachment. */
@@ -655,6 +709,17 @@
     try{
       B = await build(c, msg);
       if(what === 'pv'){ preview(B); B = null; msg(''); return; }
+      if(what === 'jpg'){
+        const blobs = await toJpgs(B, msg), names = [];
+        for(let i = 0; i < blobs.length; i++){
+          const fname = nm(c) + ' - Model profile' + (blobs.length > 1 ? ' - page ' + (i + 1) : '') + '.jpg'; names.push(fname);
+          if(typeof DOWN !== 'undefined' && DOWN) await DOWN.save({filename: fname, data: blobs[i]});
+          else { const a = document.createElement('a'); a.href = URL.createObjectURL(blobs[i]); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); }
+        }
+        window.__illuCompLastJpg = blobs;
+        msg('JPG ready — ' + names.join(', '));
+        return;
+      }
       const blob = await toPdf(B, msg);
       const fname = nm(c) + ' - Model profile.pdf';
       if(typeof DOWN !== 'undefined' && DOWN) await DOWN.save({filename: fname, data: blob});
@@ -678,7 +743,7 @@
   }
   /* html2canvas from the program's own copy */
   try{ if(typeof BVLIBS !== 'undefined' && !BVLIBS.h2c) BVLIBS.h2c = [['html2canvas@1.4.1/dist/html2canvas.min.js'], 'html2canvas']; }catch(e){}
-  window.__illuCompBuild = async (c, what) => { const B = await build(c, () => {}); if(what === 'pdf'){ try{ return await toPdf(B, () => {}); } finally{ B.box.remove(); } } return B; };
+  window.__illuCompBuild = async (c, what) => { const B = await build(c, () => {}); if(what === 'pdf' || what === 'jpg'){ try{ return what === 'pdf' ? await toPdf(B, () => {}) : await toJpgs(B, () => {}); } finally{ B.box.remove(); } } return B; };
 
   const st = document.createElement('style');
   st.textContent = `
