@@ -11,7 +11,8 @@
 (function(){
   'use strict';
   if(window.__illuDxc) return; window.__illuDxc = true;
-  const DAYS = 7, DAY = 864e5;
+  /* 1.2.333 (user, 11 Dec 2026: "erase in 3 days"): 3 days after the status is set (was 7) */
+  const DAYS = 3, DAY = 864e5;
   const ko = () => { try{ return LANG === 'ko'; }catch(e){ return false; } };
   const L = (en, k) => ko() ? k : en;
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
