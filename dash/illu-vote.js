@@ -3446,7 +3446,13 @@ html[data-theme="dim"] .ivdst.email,html[data-theme="dark"] .ivdst.email{backgro
       const w = g.clientWidth - (sb ? 0 : 18); if(w <= 0) continue;
       /* 1.2.301: the card zoom over the cards (Ctrl +/− or Ctrl + wheel, as in the Directory) makes them bigger or smaller */
       let pz = 1; try{ pz = parseFloat(getComputedStyle(document.body).getPropertyValue('--pz')) || 1; }catch(e){}
-      const cw = Math.max(110, Math.floor((w * ZF - 4 * 14) / 5 * pz));
+      /* 1.2.337 (user, 13 Dec 2026, Team Vote: "when scrolling there is some space on the right hand side ... so there isn't any
+         space wasted when scrolling in and out"): the card keeps the size the zoom asks for only roughly - as many cards as fit
+         go in a row, and they share the whole width, so the row always ends at the right edge. Zooming out adds a card to the
+         row; zooming in takes one away. */
+      const want = Math.max(110, (w * ZF - 4 * 14) / 5 * pz);
+      const n = Math.max(1, Math.floor((w + 14) / (want + 14)));
+      const cw = Math.max(110, Math.floor((w - (n - 1) * 14) / n));
       if(g.__cw !== cw){ g.__cw = cw; g.style.setProperty('--ivcw', cw + 'px'); }
     }
   }
