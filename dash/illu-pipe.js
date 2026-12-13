@@ -15,7 +15,7 @@
   const get = (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : v; }catch(e){ return d; } };
   const set = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
   /* 1.2.105 (user, 8 Nov 2026): only the new board - the old Cards view is gone */
-  const S = {on: true, tab: get(TABK, 'proc'), mine: get(MINEK, '0') === '1', ph: +get('illu.bkpipeph', '-1')};
+  const S = {on: true, tab: get(TABK, 'proc'), mine: get(MINEK, '0') === '1', ph: +get('illu.bkpipeph', '-1'), st: +get('illu.bkpipest', '-1')};
   /* 1.2.280 (user, 22 Nov 2026, phone demo "B3"): on a phone, Processing shows five stage boxes with their counts; tap one to
      list its cards; swipe a card to the left to move it to the next stage (the same move as dragging it on the computer) */
   const PHB = () => { try{ return matchMedia('(max-width:760px)').matches; }catch(e){ return false; } };
@@ -63,6 +63,30 @@
       '<div class="bpbar" role="group" aria-label="' + H(L('Stages', '단계')) + '">' + bar + '</div>' +
       '<div class="bptags">' + tags(c, i).map(([cl, t]) => '<span class="bptag' + (cl ? ' bpt' + cl : '') + '" title="' + H(cl === 'r' && c.cxl ? t + (c.cxl.why && c.cxl.r !== 'own' ? ' — ' + c.cxl.why : '') : t) + '">' + H(t) + '</span>').join('') + (who ? '<button type="button" class="bpwho" data-bkhand="' + H(c.id) + '" title="' + H(L('In charge of this card — click to hand it to someone else', '이 카드 담당 — 눌러서 다른 사람에게 넘기기')) + '">' + H(L('In charge: ', '담당: ') + who) + ' ▾</button>' : '<button type="button" class="bpwho none" data-bkhand="' + H(c.id) + '">' + H(L('No one in charge', '담당자 없음')) + ' ▾</button>') + '</div></div></article>';
   }
+  /* 1.2.336 (user, 13 Dec 2026: "from the booking board, I want to make it cleaner. It looks too messy" -> demo option C
+     "Stage strip + photos"): a calmer card - a big photo, the name, the agency and measurements in grey, the stage line, and
+     only what needs fixing (one amber line). The person in charge is a small circle on the photo. Guarantee type, visa and
+     "Contract made" are not repeated on the board; they are in the card when it is opened. */
+  function warnsOf(c, i){ return tags(c, i).filter(t => t[0] === 'w' || t[0] === 'r'); }
+  function cardC(c, i){
+    let ph = ''; try{ ph = (window.__illuBkPic ? window.__illuBkPic(c, 400) : bkPhoto(c)) || ''; }catch(e){}
+    const ml = measLine(c), ws = warnsOf(c, i);
+    const bar = STG.map(([k, en, ko]) => { const l = lightOf(c, k); return '<button type="button" class="bpseg ' + (l === 'g' ? 'd' : l === 'y' ? 'n' : '') + '" data-bpseg="' + H(c.id + '|' + k) + '" title="' + H(L(en + ': ' + SNAME[l || 'o'][0] + ' — press to change', ko + ': ' + SNAME[l || 'o'][1] + ' — 눌러서 바꾸기')) + '" aria-label="' + H(L(en + ': ' + SNAME[l || 'o'][0], ko + ': ' + SNAME[l || 'o'][1])) + '"><i></i></button>'; }).join('');
+    let who = ''; try{ const p = PEOPLE.get(c.by); who = p ? p.n : ''; }catch(e){}
+    let day = ''; { const d = c.at ? new Date(c.at) : null; if(d && !isNaN(d)){ const y = d.getFullYear() !== new Date().getFullYear();
+      day = isKO() ? (y ? String(d.getFullYear()).slice(2) + '.' : '') + (d.getMonth() + 1) + '.' + d.getDate() : d.getDate() + ' ' + d.toLocaleString('en-GB', {month: 'short'}) + (y ? ' ' + String(d.getFullYear()).slice(2) : ''); } }
+    const wt = ws.map(t => t[1] + (t[0] === 'r' && c.cxl && c.cxl.why && c.cxl.r !== 'own' ? ' — ' + c.cxl.why : '')).join(' · ');
+    return '<article class="bpk" draggable="true" data-bpc="' + H(c.id) + '" tabindex="0" title="' + H(L('Open the card', '카드 열기')) + '">' +
+      '<div class="bpkph">' + (ph ? '<img src="' + H(ph) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="bpkini">' + H(String(c.nm || '?').charAt(0)) + '</span>') +
+        (day ? '<span class="bpkday" title="' + H(L('Card created', '카드 생성일')) + '">' + H(day) + '</span>' : '') +
+        '<button type="button" class="bpkav' + (who ? '' : ' none') + '" data-bkhand="' + H(c.id) + '" title="' + H(who ? L('In charge: ' + who + ' — click to hand it to someone else', '담당: ' + who + ' — 눌러서 다른 사람에게 넘기기') : L('No one in charge — click to choose', '담당자 없음 — 눌러서 정하기')) + '">' + H(who ? who.trim().charAt(0).toUpperCase() : '+') + '</button></div>' +
+      '<div class="bpkbd"><b class="bpknm">' + H(c.nm || L('(no name)', '(이름 없음)')) + '</b>' +
+        '<div class="bpksub">' + H(c.ag || L('Agency not set', '에이전시 없음')) + '</div>' +
+        '<div class="bpksub bpkmx">' + H(ml || L('Measurements missing', '사이즈 없음')) + '</div>' +
+        '<div class="bpbar" role="group" aria-label="' + H(L('Stages', '단계')) + '">' + bar + '</div>' +
+        (ws.length ? '<div class="bpkw" title="' + H(wt) + '">' + H(ws.length === 1 ? ws[0][1] : L(ws.length + ' to fix', ws.length + '개 확인 필요')) + '</div>' : '') +
+      '</div></article>';
+  }
   function rowsNow(){
     let all = []; try{ all = bkSorted(); }catch(e){ return []; }
     let term = ''; try{ term = (q.value || '').trim().toLowerCase(); }catch(e){}
@@ -92,30 +116,42 @@
         const i = S.ph, list = at(i);
         h += '<div class="bpfun" role="tablist">' + STG.map((x, j) => '<button type="button" role="tab" class="bpfs' + (j === i ? ' on' : '') + '" aria-selected="' + (j === i) + '" data-bpph="' + j + '"><b>' + at(j).length + '</b><span>' + H(L(SHORT[j][0], SHORT[j][1])) + '</span></button>').join('') + '</div>';
         h += '<div class="bpsect"><b>' + (i + 1) + ' · ' + H(L(STG[i][1], STG[i][2])) + '</b><span>' + H(L(list.length + (list.length === 1 ? ' card' : ' cards'), list.length + '개 카드')) + (list.length ? ' · ' + H(i < 4 ? L('swipe ← to move', '← 밀어서 다음 단계') : L('swipe ← when done', '끝나면 ← 밀기')) : '') + '</span></div>';
-        h += list.length ? '<div class="bpphl">' + list.map(c => '<div class="bpsw"><div class="bpund" aria-hidden="true">' + H(i < 4 ? L('Move to ', '다음: ') + L(STG[i + 1][1], STG[i + 1][2]) + ' →' : L('Flight done ✓', '항공권 완료 ✓')) + '</div>' + cardHTML(c, i).replace('draggable="true"', 'draggable="false" data-bpsw="' + H(c.id) + '"') + '</div>').join('') + '</div>'
+        h += list.length ? '<div class="bpphl bpkgrid">' + list.map(c => '<div class="bpsw"><div class="bpund" aria-hidden="true">' + H(i < 4 ? L('Move to ', '다음: ') + L(SHORT[i + 1][0], SHORT[i + 1][1]) + ' →' : L('Flight done ✓', '항공권 완료 ✓')) + '</div>' + cardC(c, i).replace('draggable="true"', 'draggable="false" data-bpsw="' + H(c.id) + '"') + '</div>').join('') + '</div>'
           : '<p class="bpempty">' + H(i === 0 ? L('New cards start here', '새 카드는 여기서 시작합니다') : L('No cards at this stage', '이 단계에 카드가 없습니다')) + '</p>';
         const allDone = P.filter(c => stageIdx(c) >= 5);
         if(allDone.length) h += '<p class="bpnote">' + H(L(allDone.length + ' card(s) have every stage done and are still in Processing — open one and press COMPLETED.', allDone.length + '개 카드가 모든 단계를 마쳤지만 아직 진행 중입니다 — 카드를 열어 완료를 누르세요.')) + '</p>';
       }else if(S.tab === 'proc'){
-        h += '<div class="bpcols">' + STG.map(([k, en, ko], i) => {
-          const list = P.filter(c => Math.min(stageIdx(c), 4) === i);
-          return '<section class="bpcol" data-bpcol="' + i + '"><div class="bpch"><span>' + (i + 1) + ' · ' + H(L(en, ko)) + '</span><s>' + list.length + '</s></div>' +
-            (list.length ? list.map(c => cardHTML(c, i)).join('') : '<p class="bpempty">' + H(i === 0 ? L('New cards start here', '새 카드는 여기서 시작합니다') : L('Drag a card here when the stage before is done', '앞 단계가 끝나면 카드를 여기로 끌어 오세요')) + '</p>') + '</section>';
-        }).join('') + '</div>';
+        /* 1.2.336 option C: a strip of the five stages (count, and how many need fixing); the chosen stage's cards below as
+           photo cards. Dropping a card on a stage in the strip moves it there (the same move as before). */
+        const at = j => P.filter(c => Math.min(stageIdx(c), 4) === j);
+        if(!(S.st >= 0 && S.st <= 4)){ S.st = 0; for(let j = 0; j < 5; j++) if(at(j).length){ S.st = j; break; } }
+        const i = S.st, list = at(i);
+        h += '<div class="bpsteps" role="tablist" aria-label="' + H(L('Stages', '단계')) + '">' + STG.map(([k, en, ko], j) => { const l = at(j), w = l.filter(c => warnsOf(c, j).length).length;
+          return '<button type="button" role="tab" class="bpstep' + (j === i ? ' on' : '') + '" aria-selected="' + (j === i) + '" data-bpstep="' + j + '" data-bpcol="' + j + '"><b>' + l.length + '</b><span>' + (j + 1) + ' · ' + H(L(en, ko)) + '</span><em>' + (w ? H(L(w + ' to fix', w + '개 확인 필요')) : '') + '</em></button>'; }).join('') + '</div>';
+        h += list.length ? '<div class="bpkgrid">' + list.map(c => cardC(c, i)).join('') + '</div>'
+          : '<p class="bpempty big">' + H(i === 0 ? L('New cards start here.', '새 카드는 여기서 시작합니다.') : L('No cards at this stage. Drag a card onto a stage above to move it.', '이 단계에 카드가 없습니다. 카드를 위의 단계로 끌어 옮기세요.')) + '</p>';
         const allDone = P.filter(c => stageIdx(c) >= 5);
         if(allDone.length) h += '<p class="bpnote">' + H(L(allDone.length + ' card(s) have every stage done and are still in Processing — open one and press COMPLETED.', allDone.length + '개 카드가 모든 단계를 마쳤지만 아직 진행 중입니다 — 카드를 열어 완료를 누르세요.')) + '</p>';
       }else{
         const list = S.tab === 'done' ? D : C;
         let term = ''; try{ term = (q.value || '').trim(); }catch(e){}
         if(S.tab === 'canc' && window.__illuCxlBoard) h += window.__illuCxlBoard(C, term);
-        else h += list.length ? '<div class="bpgrid">' + list.map(c => '<div class="bprw">' + cardHTML(c, Math.min(stageIdx(c), 4)) + (S.tab === 'canc' && c.cxl && window.__illuCxlLabel ? (() => { const t = window.__illuCxlLabel(c.cxl), f = t + (c.cxl.why && c.cxl.r !== 'own' ? ' — ' + c.cxl.why : ''); return '<div class="bpwhy" title="' + H(f) + '"><b>' + H(L('Why: ', '사유: ')) + '</b>' + H(f) + '</div>'; })() : '') + (S.tab === 'canc' || S.tab === 'done' ? '<button type="button" class="bprev" data-bprevive="' + H(c.id) + '">↺ ' + H(L('Back to Processing', '진행 중으로 되돌리기')) + '</button>' : '') + '</div>').join('') + '</div>'
+        else h += list.length ? '<div class="bpgrid bpkgrid">' + list.map(c => '<div class="bprw">' + cardC(c, Math.min(stageIdx(c), 4)) + (S.tab === 'canc' && c.cxl && window.__illuCxlLabel ? (() => { const t = window.__illuCxlLabel(c.cxl), f = t + (c.cxl.why && c.cxl.r !== 'own' ? ' — ' + c.cxl.why : ''); return '<div class="bpwhy" title="' + H(f) + '"><b>' + H(L('Why: ', '사유: ')) + '</b>' + H(f) + '</div>'; })() : '') + (S.tab === 'canc' || S.tab === 'done' ? '<button type="button" class="bprev" data-bprevive="' + H(c.id) + '">↺ ' + H(L('Back to Processing', '진행 중으로 되돌리기')) + '</button>' : '') + '</div>').join('') + '</div>'
           : '<p class="bpempty big">' + H(S.tab === 'done' ? L('Nothing completed yet.', '완료된 카드가 없습니다.') : L('Nothing cancelled.', '취소된 카드가 없습니다.')) + '</p>';
         /* 1.2.159: deleted cards, kept so they can come back */
         if(S.tab === 'canc' && TRASH.size) h += '<div class="bptrash"><h4>' + H(L('Deleted cards', '삭제된 카드')) + ' · ' + TRASH.size + '</h4><div class="bptl">' + [...TRASH.values()].sort((p, q) => String(q.at).localeCompare(String(p.at))).map(t => '<div class="bpti"><b>' + H((t.c && t.c.nm) || '?') + '</b><span>' + H(((t.c && t.c.ag) || '') + ' · ' + L('deleted ', '삭제 ') + String(t.at || '').slice(0, 10) + (t.by && PEOPLE.get(t.by) ? ' · ' + PEOPLE.get(t.by).n : '')) + '</span><button type="button" class="bprev" data-bprestore="' + H(t.c && t.c.id) + '">↺ ' + H(L('Restore', '되살리기')) + '</button></div>').join('') + '</div></div>';
       }
     }
     if(box.__h !== h){ box.__h = h; box.innerHTML = h; }
+    /* 1.2.336: the board's tabs (Processing · On-Stay · History) live in the row above, drawn by the shell */
+    const sig = S.tab + '|' + P.length + '|' + D.length + '|' + C.length + '|' + S.mine;
+    LAST = {tab: S.tab, P: P.length, D: D.length, C: window.__illuCxlCount ? window.__illuCxlCount(C) : C.length, mine: S.mine};
+    if(sig !== lastSig){ lastSig = sig; try{ window.__illuShellRepaint && window.__illuShellRepaint(); }catch(e){} }
   }
+  let LAST = {tab: S.tab, P: 0, D: 0, C: 0, mine: S.mine}, lastSig = '';
+  window.__illuBkTabs = () => LAST;
+  window.__illuBkSetTab = k => { if(!/^(proc|done|canc)$/.test(k)) return; S.tab = k; set(TABK, k); render(); };
+  window.__illuBkMine = () => { S.mine = !S.mine; set(MINEK, S.mine ? '1' : '0'); render(); };
   const TRASH = new Map();
   (function lt(){ if(typeof DB === 'undefined' || !DB){ setTimeout(lt, 900); return; } try{ DB.collection('bktrash').onSnapshot(sn => { TRASH.clear(); for(const x of (sn.docs || [])){ const v = typeof docOf === 'function' ? docOf(x) : x.data(); if(v && v.c && v.c.id && !v.back && !BOOK.has(v.c.id)) TRASH.set(v.c.id, v); } render(); }, () => {}); }catch(e){} })();
   document.addEventListener('click', e => {
@@ -220,8 +256,9 @@
   }
   window.__illuOpenBkCard = openCard;
   document.addEventListener('click', e => {
-    const t = e.target.closest && e.target.closest('#bkpipe [data-bptab],#bkpipe [data-bpview],#bkpipe [data-bpmine],#bkpipe [data-bpc]'); if(!t) return;
+    const t = e.target.closest && e.target.closest('#bkpipe [data-bptab],#bkpipe [data-bpview],#bkpipe [data-bpmine],#bkpipe [data-bpstep],#bkpipe [data-bpc]'); if(!t) return;
     if(t.dataset.bptab){ S.tab = t.dataset.bptab; set(TABK, S.tab); render(); return; }
+    if(t.dataset.bpstep){ S.st = +t.dataset.bpstep; set('illu.bkpipest', String(S.st)); render(); return; }
     if(t.hasAttribute('data-bpmine')){ S.mine = !S.mine; set(MINEK, S.mine ? '1' : '0'); render(); return; }
     if(t.dataset.bpc) openCard(t.dataset.bpc);
   });
@@ -370,6 +407,49 @@ body.bkpipeon #bkmain{display:none!important}
 #bpphtoast[hidden]{display:none}
 #bpphtoast span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bpphtoast button{flex:none;border:0;border-radius:9px;background:color-mix(in srgb,var(--acc) 75%,#fff);color:#fff;font:inherit;font-weight:700;font-size:13px;padding:7px 11px;cursor:pointer}
+/* 1.2.336 option C: stage strip + photo cards */
+body.bkone #bkpipe .bphead{display:none}
+#bkpipe .bpsteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surf,#fff);border:1px solid var(--line,#E7E2EA);border-radius:14px;overflow:hidden}
+#bkpipe .bpstep{position:relative;border:0;border-right:1px solid var(--line,#E7E2EA);background:none;padding:12px 16px 10px;text-align:left;font:inherit;color:var(--ink,#211C26);cursor:pointer;min-width:0}
+#bkpipe .bpstep:last-child{border-right:0}
+#bkpipe .bpstep:hover{background:var(--surf2,#F7F4F8)}
+#bkpipe .bpstep b{display:block;font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+#bkpipe .bpstep span{display:block;font-size:12.5px;color:var(--mut,#7A7283);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkpipe .bpstep em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:#B07800;min-height:16px;margin-top:1px}
+#bkpipe .bpstep.on{background:#F6EDF4}
+#bkpipe .bpstep.on b{color:var(--acc,#6D2B63)}
+#bkpipe .bpstep.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc,#6D2B63)}
+#bkpipe .bpstep.over{background:#F6EDF4;box-shadow:inset 0 0 0 2px var(--acc,#6D2B63)}
+#bkpipe .bpstep:focus-visible{outline:2px solid var(--acc,#6D2B63);outline-offset:-2px}
+#bkpipe .bpkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;align-items:start}
+#bkpipe .bpk{background:var(--surf,#fff);border:1px solid var(--line,#E7E2EA);border-radius:14px;overflow:hidden;cursor:pointer;min-width:0;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(27,23,36,.04)}
+#bkpipe .bpk:hover,#bkpipe .bpk:focus-visible{border-color:var(--acc,#6D2B63);outline:none}
+#bkpipe .bpk.drag{opacity:.45}
+#bkpipe .bpkph{position:relative;aspect-ratio:4/4.6;background:var(--surf2,#F1EDF3);display:grid;place-items:center;overflow:hidden}
+#bkpipe .bpkph img{width:100%;height:100%;object-fit:cover;display:block}
+#bkpipe .bpkph>.bpkini{font-size:30px;font-weight:700;color:var(--faint,#B3ABB8)}
+#bkpipe .bpkday{position:absolute;left:8px;top:8px;font-size:10.5px;font-weight:600;background:rgba(255,255,255,.88);color:#4A4252;border-radius:6px;padding:1px 6px}
+#bkpipe .bpkav{position:absolute;right:8px;bottom:8px;width:28px;height:28px;border-radius:50%;border:2px solid var(--surf,#fff);background:#E9D8F0;color:#5A2C57;font:700 11.5px/1 inherit;display:grid;place-items:center;cursor:pointer;padding:0}
+#bkpipe .bpkav.none{background:rgba(255,255,255,.9);color:#9a6a00;border-style:dashed;border-color:#C9A24A}
+#bkpipe .bpkav:hover{box-shadow:0 0 0 2px var(--acc,#6D2B63)}
+#bkpipe .bpkbd{padding:10px 12px 11px;display:flex;flex-direction:column;gap:1px;min-width:0}
+#bkpipe .bpknm{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkpipe .bpksub{font-size:12px;color:var(--mut,#7A7283);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bkpipe .bpkmx{color:var(--faint,#9A92A0);font-variant-numeric:tabular-nums}
+#bkpipe .bpk .bpbar{margin:6px 0 0}
+#bkpipe .bpkw{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#9a6a00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+#bkpipe .bpkw::before{content:"";width:6px;height:6px;border-radius:50%;background:#E0A400;flex:none}
+#bkpipe .bprw .bpk{flex:1}
+@media (max-width:760px){
+  #bkpipe .bpphl.bpkgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #bkpipe .bpkph{aspect-ratio:1/1.08}
+  #bkpipe .bpkbd{padding:8px 10px 9px}
+  #bkpipe .bpknm{font-size:13px}
+  #bkpipe .bpksub{font-size:11.5px}
+  #bkpipe .bpsw .bpk{position:relative;margin:0;touch-action:pan-y;transition:transform .17s ease-out;height:100%}
+  #bkpipe .bpsw .bpk.bpswing{transition:none}
+  #bkpipe .bpund{font-size:12px;padding-right:10px}
+}
 `;
   document.head.appendChild(css);
   setTimeout(() => { try{ render(); }catch(e){} }, 300);

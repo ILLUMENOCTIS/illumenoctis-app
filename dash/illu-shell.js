@@ -197,14 +197,49 @@
     const inner = cur ? cur.tabs.filter(exists) : [];
     if(inner.length < 2){ if(b2) b2.hidden = true; return; }
     if(!b2){ b2 = document.createElement('nav'); b2.id = 'shsub2'; b2.setAttribute('role', 'tablist');
-      b2.addEventListener('click', e => { const t = e.target.closest('[data-shsub]'); if(t){ goingFromShell = true; try{ go(t.dataset.shsub); } finally { goingFromShell = false; } } }); }
+      b2.addEventListener('click', e => {
+        /* 1.2.336 (Booking, option C): History opens Completed / Cancelled; Only mine sits in the same row */
+        if(e.target.closest('[data-bkhist]')){ bkHist(e.target.closest('[data-bkhist]')); return; }
+        if(e.target.closest('[data-bkmine]')){ try{ window.__illuBkMine(); }catch(er){} return; }
+        const t = e.target.closest('[data-shsub]'); if(!t) return;
+        goingFromShell = true; try{ go(t.dataset.shsub); } finally { goingFromShell = false; }
+        if(t.dataset.bptab){ try{ window.__illuBkSetTab(t.dataset.bptab); }catch(er){} later(); } }); }
     if(b2.previousElementSibling !== bar) bar.parentNode.insertBefore(b2, bar.nextSibling);
     b2.hidden = false;
-    const h2 = inner.map(x => { const c = tabCount(x), lb = cur.sub[x] ? L(cur.sub[x][0], cur.sub[x][1]) : tabText(x), hot = x === 'tie' && /^[1-9]/.test(String(c || ''));
+    let h2;
+    /* 1.2.336 (user, 13 Dec 2026: "from the booking board, I want to make it cleaner" -> option C): Booking has one row of tabs -
+       Processing · On-Stay · History (Completed and Cancelled) - and Only mine, instead of two rows (Booking cards / On-Stay,
+       then Processing / Completed / Cancelled). */
+    const T = cur && cur.id === 'bkg' && window.__illuBkTabs ? window.__illuBkTabs() : null;
+    B.classList.toggle('bkone', !!T);
+    if(T){
+      const onP = page === 'bk' && T.tab === 'proc', onH = page === 'bk' && T.tab !== 'proc';
+      const sc = exists('stay') ? tabCount('stay') : '';
+      h2 = '<button type="button" role="tab" data-shsub="bk" data-bptab="proc" aria-selected="' + onP + '" class="' + (onP ? 'on' : '') + '"><span>' + H(L('Processing', '진행 중')) + '</span>' + (T.P ? '<em>' + T.P + '</em>' : '') + '</button>' +
+        (exists('stay') ? '<button type="button" role="tab" data-shsub="stay" aria-selected="' + (page === 'stay') + '" class="' + (page === 'stay' ? 'on' : '') + '"><span>' + H(cur.sub.stay ? L(cur.sub.stay[0], cur.sub.stay[1]) : tabText('stay')) + '</span>' + (sc ? '<em>' + H(sc) + '</em>' : '') + '</button>' : '') +
+        '<button type="button" role="tab" data-bkhist aria-haspopup="menu" aria-selected="' + onH + '" class="shhist' + (onH ? ' on' : '') + '"><span>' + H(onH ? (T.tab === 'done' ? L('Completed', '완료') : L('Cancelled', '취소')) : L('History', '지난 부킹')) + '</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>' +
+        (page === 'bk' ? '<button type="button" class="shmine' + (T.mine ? ' on' : '') + '" data-bkmine aria-pressed="' + !!T.mine + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>' + H(L('Only mine', '내 카드만')) + '</span></button>' : '');
+    } else h2 = inner.map(x => { const c = tabCount(x), lb = cur.sub[x] ? L(cur.sub[x][0], cur.sub[x][1]) : tabText(x), hot = x === 'tie' && /^[1-9]/.test(String(c || ''));
       return '<button type="button" role="tab" data-shsub="' + x + '" aria-selected="' + (x === page) + '" class="' + (x === page ? 'on' : '') + '"><span>' + H(lb) + '</span>' + (c ? '<em' + (hot ? ' class="hot"' : '') + '>' + H(c) + '</em>' : '') + '</button>'; }).join('');
     if(b2.__h !== h2){ b2.__h = h2; b2.innerHTML = h2; }
   }
 
+  /* 1.2.336: Booking > History - Completed / Cancelled, with their counts */
+  function bkHist(btn){
+    let m = document.getElementById('shbkhist');
+    if(m && !m.hidden){ m.hidden = true; return; }
+    if(!m){ m = document.createElement('div'); m.id = 'shbkhist'; m.setAttribute('role', 'menu'); document.body.appendChild(m);
+      m.addEventListener('click', e => { const t = e.target.closest('[data-bptab]'); if(!t) return; m.hidden = true;
+        goingFromShell = true; try{ go('bk'); } finally { goingFromShell = false; }
+        try{ window.__illuBkSetTab(t.dataset.bptab); }catch(er){} later(); });
+      document.addEventListener('click', e => { if(!m.hidden && !e.target.closest('#shbkhist,[data-bkhist]')) m.hidden = true; }, true);
+      document.addEventListener('keydown', e => { if(e.key === 'Escape' && !m.hidden) m.hidden = true; }); }
+    const T = (window.__illuBkTabs && window.__illuBkTabs()) || {};
+    const it = (k, en, ko, n) => '<button type="button" role="menuitem" data-bptab="' + k + '" class="' + (page === 'bk' && T.tab === k ? 'on' : '') + '"><span>' + H(L(en, ko)) + '</span><em>' + (n || 0) + '</em></button>';
+    m.innerHTML = it('done', 'Completed', '완료', T.D) + it('canc', 'Cancelled', '취소', T.C);
+    const r = btn.getBoundingClientRect(); m.hidden = false;
+    m.style.top = Math.round(r.bottom + 6) + 'px'; m.style.left = Math.round(Math.min(r.left, innerWidth - m.offsetWidth - 10)) + 'px';
+  }
   /* ---------- moving between pages ---------- */
   function curView(){ try{ return VIEW; }catch(e){ return 'arr'; } }
   let extra = '';
@@ -826,6 +861,19 @@ body.shextra #appbar #shtitle{display:block}
 #shsub2 button em{font:500 11px var(--mono,ui-monospace,monospace);font-style:normal;color:var(--faint);background:var(--surf,#fff);border-radius:6px;padding:1px 6px}
 #shsub2 button.on em{background:var(--wash,#f4ecf2);color:var(--acc)}
 @media (max-width:760px){#shsub2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:auto}#shsub2::-webkit-scrollbar{display:none}}
+/* 1.2.336 Booking: one row - Processing · On-Stay · History, then Only mine */
+#shsub2 .shhist svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-left:-2px}
+#shsub2 .shmine{margin-left:6px;border:1px solid var(--line)!important;background:var(--surf,#fff)!important;color:var(--ink)!important;font-weight:500!important}
+#shsub2 .shmine svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#shsub2 .shmine.on{border-color:var(--acc)!important;color:var(--acc)!important;background:var(--wash,#f4ecf2)!important}
+#shbkhist{position:fixed;z-index:9500;min-width:190px;background:var(--surf,#fff);color:var(--ink,#211C26);border:1px solid var(--line,#E7E2EA);border-radius:12px;box-shadow:0 14px 36px -12px rgba(30,10,40,.35);padding:5px;display:flex;flex-direction:column;gap:2px;font-family:var(--sans,Inter,system-ui,sans-serif)}
+#shbkhist[hidden]{display:none}
+/* the counts are on the tabs now: not again in the filter row or the phone's top line */
+body.bkone #count,body.bkone .bkcount,body.bkone[data-abv="bk"] .abcount{display:none!important}
+#shbkhist button{display:flex;align-items:center;gap:10px;border:0;background:none;border-radius:8px;padding:9px 11px;font:inherit;font-size:13px;color:inherit;cursor:pointer;text-align:left}
+#shbkhist button:hover,#shbkhist button:focus-visible{background:var(--surf2,#F4F1F5);outline:none}
+#shbkhist button.on{background:#F6EDF4;color:#5A2C57;font-weight:600}
+#shbkhist em{margin-left:auto;font-style:normal;font-size:12px;color:var(--mut,#7A7283)}
 #appbar #shtitle{display:none;font-size:18px;font-weight:700;color:var(--ink);padding:0 6px 0 4px;white-space:nowrap}
 body.shtoday #appbar #shtitle{display:block}
 body.shtoday #appbar #ababout,body.shtoday #appbar #abtools,body.shtoday #appbar .abflt,body.shtoday #fbar,body.shtoday .shell .pane:not(#pane-today),body.shtoday .mkkey{display:none!important}
