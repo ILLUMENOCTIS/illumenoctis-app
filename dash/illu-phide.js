@@ -36,6 +36,8 @@
     return p;
   };
   window.__illuUnhidePhoto = (page, u) => setHide(page, u, false);
+  /* 1.2.339: the team's shared photo lists leave them out too */
+  window.__illuNotHidden = (page, list) => HID.get(nk(page)) ? (list || []).filter(p => !hidden(page, p && p.url || p)) : (list || []);
   /* every list of her agency photos leaves the hidden ones out (viewer, card slideshows, the vote link) */
   if(window.illu && window.illu.modelPhotos && !window.illu.__phideWrapped){
     const orig = window.illu.modelPhotos.bind(window.illu);

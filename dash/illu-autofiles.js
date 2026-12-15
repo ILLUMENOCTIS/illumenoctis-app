@@ -145,7 +145,9 @@
     }
     if(!groups.length) return {st: 'fail', why: L('nothing to download at the link', '링크에 받을 파일 없음')};
     const job = 'af' + Date.now();
-    const r = await illu.getFilesRun(job, {folder, first: String(c.nm || '').trim()}, groups, ['pc', 'dbx']).catch(e => ({ok: false, failed: [String(e && e.message || e)]}));
+    const r = await illu.getFilesRun(job, {folder, first: String(c.nm || '').trim(), id: c.id, face: true}, groups, ['pc', 'dbx']).catch(e => ({ok: false, failed: [String(e && e.message || e)]}));
+    /* 1.2.339: the faces in the photos are clearly not hers (illu-face.js) - nothing was saved; Get files asks who it is for */
+    if(r && r.faceNo) return {st: 'which', why: L('the faces in the photos do not match her photos', '사진의 얼굴이 이 모델과 다릅니다'), with: [c.id]};
     const failed = (r && r.failed) || [];
     const ok = r && r.ok !== false && ((r.saved || 0) + (r.same || 0)) > 0;
     return {st: ok ? 'ok' : 'fail', saved: r.saved || 0, same: r.same || 0, failed: failed.length, why: ok ? (failed.length ? failed.length + L(' not saved', '개 저장 못 함') : '') : String(failed[0] || L('could not download', '받지 못함')).slice(0, 160), folder, dbx: (r.where && r.where.dbx) || null};
@@ -206,6 +208,7 @@
         if(!P || !P.ok) v = {st: 'fail', why: String(P && P.why || L('could not read the link', '링크를 읽지 못함')).slice(0, 160)};
         else v = await take(owner, t.u, P);
         mark(owner, t.u, Object.assign({at: new Date().toISOString(), by: me(), title: P && P.title || '', src: P && P.source || ''}, v));
+        if(v.st === 'which'){ res.which++; tell(Object.assign({at, nm: owner.nm || '', cid: owner.id, title: P && P.title || ''}, v)); continue; }   /* 1.2.339: not her face - nothing saved, asks */
         for(const c of cs) if(c !== owner) mark(c, t.u, {at, by: me(), st: 'other', to: owner.id, nm: owner.nm || ''});
         if(v.st === 'ok'){ res.done++; res.files += v.saved || 0; } else res.failed++;
         if(v.st !== 'ok' || v.saved) tell(Object.assign({at, nm: owner.nm || '', cid: owner.id, title: P && P.title || ''}, v));

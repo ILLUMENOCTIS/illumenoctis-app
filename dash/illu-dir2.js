@@ -471,9 +471,68 @@
     let s = segs.pop() || '';
     if(GENSEG.test(s)) s = segs.pop() || s;
     s = s.replace(/\.(html?|php|aspx?|web)$/i, '');   /* 1.2.220: olya_lade.html and 11947-olya-lade.web are the same person */
-    return fold(s).replace(/^\d+[-_]+/, '').replace(/[-_]+\d+$/, '').replace(/[^a-z0-9]+/g, '');
+    /* 1.2.339 (user, 15 Dec 2026: "I don't want you to mix the models up due to the name. Even if they are from the same agency"
+       - NN Models has two different girls called SABINA, /sabina and /sabina-2; they were joined into one card and one took the
+       other's photo and measurements): a short number at the end is part of her address (sabina-2 is another girl), not
+       dropped. Only a long number (her id at the agency, 3+ digits) is set apart - idOf() keeps it, so two ids never join. */
+    return fold(s).replace(/^\d{3,}[-_]+/, '').replace(/[-_]+\d{3,}$/, '').replace(/[^a-z0-9]+/g, '');
   }
   window.__illuCoreOf = coreOf;
+  /* her id at the agency in the address: 11947-olya-lade, alina-bron-445, ?modelId=13578, /models/1501453/ */
+  function idOf(href){
+    let u; try{ u = new URL(href); }catch(e){ return ''; }
+    const q = u.searchParams.get('modelId') || u.searchParams.get('model_id') || u.searchParams.get('id'); if(q && /^\d+$/.test(q)) return q;
+    const segs = u.pathname.split('/').filter(Boolean).map(x => { try{ return decodeURIComponent(x); }catch(e){ return x; } });
+    for(let i = segs.length - 1; i >= 0; i--){ const x = segs[i].replace(/\.(html?|php|aspx?|web)$/i, '');
+      let m = /^(\d{3,})[-_]/.exec(x) || /[-_](\d{3,})$/.exec(x) || /^(\d{3,})$/.exec(x); if(m) return m[1]; }
+    return '';
+  }
+  window.__illuIdOf = idOf;
+  /* 1.2.339: the links of one name are one person only when nothing says otherwise - a link with another id at the agency, or
+     another address once the number is kept, is another girl. Links that carry no id join the one id that is there; with two
+     ids they stay on their own (never guessed). Returns [{pk, al: [{key, href, b, m}]}]. */
+  function personsOf(bs){
+    const byNC = new Map();
+    for(const b of bs) for(const m of b.m){
+      const href = hrefOf(b, m), key = normKey(href);
+      if(mdelIs(key)) continue;
+      const nc = squash(m[0] || '') + '|' + coreOf(href);
+      if(!byNC.has(nc)) byNC.set(nc, []);
+      byNC.get(nc).push({key, href, b, m, id: idOf(href)});
+    }
+    const out = [];
+    for(const [nc, items] of byNC){
+      const ids = [...new Set(items.map(x => x.id).filter(Boolean))];
+      const groups = [];
+      if(ids.length <= 1) groups.push({pk: nc + '|' + (ids[0] || ''), al: items});
+      else { for(const id of ids) groups.push({pk: nc + '|' + id, al: items.filter(x => x.id === id)});
+        for(const x of items.filter(x => !x.id)) groups.push({pk: nc + '|k:' + x.key, al: [x]}); }
+      /* 1.2.339 (user, 15 Dec 2026: "You should also be checking the measurements especially to confirm if it is the same model
+         or not"): links of one person whose measurements on file disagree (height more than 2 cm, or bust / waist / hips more
+         than 3 cm, or shoe more than 1 size apart) are two people - each keeps her own card */
+      for(const g of groups){
+        if(g.al.length < 2){ out.push(g); continue; }
+        const sets = [];
+        for(const x of g.al){
+          const r = measRaw(x.key);
+          const s0 = sets.find(st => st.every(y => measAgree(r, measRaw(y.key))));
+          if(s0) s0.push(x); else sets.push([x]);
+        }
+        if(sets.length === 1) out.push(g);
+        else sets.forEach((st, i) => out.push({pk: g.pk + '|m' + i, al: st}));
+      }
+    }
+    return out;
+  }
+  function measRaw(k){ try{ const r = measRec(k); return Array.isArray(r) ? r : null; }catch(e){ return null; } }
+  function measAgree(a, b){
+    if(!a || !b) return true;                                         // nothing on file for one of them: nothing says otherwise
+    const lim = [2, 3, 3, 3, 1];
+    for(let i = 0; i < 5; i++){ const x = parseFloat(a[i]), y = parseFloat(b[i]); if(x > 0 && y > 0 && Math.abs(x - y) > lim[i]) return false; }
+    return true;
+  }
+  window.__illuMeasAgree = (k1, k2) => measAgree(measRaw(k1), measRaw(k2));
+  window.__illuPersonsOf = personsOf;
   const hasMeas = k => { const r = measRec(k); return !!(r && r.slice(0, 6).some(v => v != null)); };
   const PC = new Map(); let PCV = '';
   function peopleCount(n, bs){
@@ -482,21 +541,16 @@
     let c = PC.get(k);
     if(c === undefined){
       const ps = new Set();
-      for(const b of bs) for(const m of b.m){ const href = hrefOf(b, m); if(mdelIs(normKey(href))) continue; ps.add(squash(m[0] || '') + '|' + coreOf(href)); }
-      c = ps.size; PC.set(k, c);
+      c = personsOf(bs).length; PC.set(k, c);
     }
     return c;
   }
   function modelsOf(a, bs){
-    const byP = new Map(), seen = new Set();
-    for(const b of bs) for(const m of b.m){
-      const href = hrefOf(b, m), key = normKey(href);
-      if(mdelIs(key)) continue;
-      const pk = squash(m[0] || '') + '|' + coreOf(href);
-      let p = byP.get(pk);
-      if(!p){ p = {nm: String(m[0] || '').trim() || nameFromHref(href) || '(unnamed)', al: [], boards: []}; byP.set(pk, p); }
-      if(!seen.has(key)){ seen.add(key); p.al.push({key, href, b}); }
-      if(!p.boards.includes(b)) p.boards.push(b);
+    const byP = new Map();
+    for(const g of personsOf(bs)){
+      const p = {nm: String(g.al[0].m[0] || '').trim() || nameFromHref(g.al[0].href) || '(unnamed)', al: [], boards: []}, seen = new Set();
+      for(const x of g.al){ if(!seen.has(x.key)){ seen.add(x.key); p.al.push({key: x.key, href: x.href, b: x.b}); } if(!p.boards.includes(x.b)) p.boards.push(x.b); }
+      byP.set(g.pk, p);
     }
     const out = [];
     for(const p of byP.values()){
@@ -1528,8 +1582,27 @@
     }).catch(() => {});
     if(!(window.illu && window.illu.modelPhotos)){ SL.state = 'none'; SL.why = 'off'; return; }
     if(!/^https?:/i.test(href || '')){ SL.state = 'none'; SL.why = 'nolink'; return; }
+    /* 1.2.339 (user, 15 Dec 2026: "It is also taking a very long time for images to appear ... make sure that there aren't any
+       delays"): the list of her photos one computer (or phone) has read is shared with the team (only the addresses - no
+       photos are kept), so on every other computer her slideshow starts at once instead of reading the agency's page again.
+       The agency's page is still read here as before; if its list turns out different, that one is shown and shared. */
+    let shared = null, mine = false;
+    galShared(href).then(g => { if(g && !mine && SL.key === key){ shared = g; onList(g, true); } }).catch(() => {});
     window.illu.modelPhotos(href).then(r => {
+      mine = true;
       if(SL.key !== key) return;
+      const ok = r && r.photos && r.photos.length && r.via !== 'rendered-unmatched';
+      if(ok) galShare(href, r, shared);
+      if(shared && sameList(shared, r)) return;   /* already on the screen */
+      onList(r, false);
+    }).catch(() => { mine = true; if(SL.key === key && !shared){ SL.state = 'none'; SL.why = 'none'; const C = $('.d2card'); if(C) slideApply(C); } });
+    function onList(r, fromShared){
+      if(SL.key !== key) return;
+      if(!fromShared && shared && SL.photos && SL.photos.length && SL.tab === 'agency'){
+        /* the shared list was on the screen: stay on the photo being looked at */
+        const at = SL.i >= 1 ? SL.photos[SL.i - 1] : null;
+        if(at){ const j = ((r && r.photos) || []).findIndex(x => x && x.url === at.url); SL.keepI = j >= 0 ? j + 1 : 0; }
+      }
       const C = $('.d2card'), main = C && C.querySelector('.litpic img');
       const mk = main ? fileKey(main.currentSrc || main.src) : '';
       const mainK = main ? samePic(main.dataset && main.dataset.orig || main.currentSrc || main.src) : '';
@@ -1541,7 +1614,51 @@
       if(SL.keepI != null){ SL.i = Math.min(SL.keepI, ph.length); SL.keepI = null; }
       SL.why = ph.length ? '' : ((r && r.why) && SLWHY[r.why] ? r.why : (r && r.photos && r.photos.length ? 'one' : 'none'));
       if(C) slideApply(C);
-    }).catch(() => { if(SL.key === key){ SL.state = 'none'; SL.why = 'none'; const C = $('.d2card'); if(C) slideApply(C); } });
+    }
+  }
+  /* 1.2.339: her photo list is read while the pointer rests on her tile (a quarter of a second), so when the card opens the
+     slideshow is usually ready. Two at most at a time; each link once per session. */
+  { const WARMED = new Set(); let inF = 0, t = 0;
+    document.addEventListener('pointerover', e => {
+      if(e.pointerType && e.pointerType !== 'mouse') return;
+      const tl = e.target.closest && e.target.closest('.d2t[data-d2k]'); if(!tl) return;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if(inF >= 2 || !(window.illu && window.illu.modelPhotos) || (window.illu && window.illu.web)) return;
+        let m = null; try{ m = modelByKey(tl.dataset.d2k); }catch(err){}
+        const href = m && m.href; if(!href || !/^https?:/i.test(href) || WARMED.has(href)) return;
+        WARMED.add(href); inF++;
+        Promise.resolve(window.illu.modelPhotos(href)).catch(() => {}).finally(() => { inF--; });
+      }, 250);
+    }, {passive: true});
+    document.addEventListener('pointerout', e => { const tl = e.target.closest && e.target.closest('.d2t[data-d2k]'); if(tl && !(e.relatedTarget && tl.contains(e.relatedTarget))) clearTimeout(t); }, {passive: true});
+  }
+  /* the shared photo lists (docs galc/<hash of her link>): {u: her link, at, p: [[photo, kind], …]} - kept for 3 days */
+  const GALDAY = 3 * 864e5;
+  function galPath(href){
+    let h1 = 0x811c9dc5, h2 = 0x01000193; const s2 = String(href || '').trim();
+    for(let i = 0; i < s2.length; i++){ const c = s2.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 ^ c, 2246822519) >>> 0; }
+    return 'galc/' + h1.toString(36) + h2.toString(36);
+  }
+  const sameList = (a, b) => { const x = ((a && a.photos) || []).map(p => p.url).join('|'), y = ((b && b.photos) || []).map(p => p.url).join('|'); return !!x && x === y; };
+  async function galShared(href){
+    const sb = window.__illuSb; if(!sb || !/^https?:/i.test(href || '')) return null;
+    const {data} = await sb.from('docs').select('data').eq('path', galPath(href)).maybeSingle();
+    const d = data && data.data;
+    /* only a list made for this very link, recently */
+    if(!d || d.u !== href || !Array.isArray(d.p) || !d.p.length || !(Date.now() - (+d.at || 0) < GALDAY)) return null;
+    let ph = d.p.map(x => ({url: x[0], cat: x[1] || 'Book'})).filter(x => /^https?:/i.test(x.url));
+    if(window.__illuNotHidden) ph = window.__illuNotHidden(href, ph);
+    return ph.length ? {photos: ph, via: 'shared', at: d.at} : null;
+  }
+  window.__illuGal = {path: href => galPath(href), shared: href => galShared(href), share: (href, r, had) => galShare(href, r, had)};
+  function galShare(href, r, had){
+    const sb = window.__illuSb; if(!sb) return;
+    /* the same list, shared less than 12 hours ago: nothing to write */
+    if(had && sameList(had, r) && Date.now() - (+had.at || 0) < 12 * 3600e3) return;
+    const p = galPath(href), id = p.slice(5);
+    const data = {u: href, at: Date.now(), p: r.photos.slice(0, 80).map(x => [x.url, x.cat || 'Book'])};
+    sb.from('docs').upsert({path: p, coll: 'galc', id, data}, {onConflict: 'path'}).then(() => {}, () => {});
   }
   /* slide 0 is the card's own photo; 1.. are the agency's other pictures */
   const slOff = () => SL.tab === 'agency' ? 1 : 0;   /* 1.2.306: her own Book / Snaps / Videos have no card-photo slide */

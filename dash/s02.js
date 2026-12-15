@@ -2068,6 +2068,26 @@ async function loadMeas(){
         let o = use.get(u); if(!o){ o = {n: 0, s: new Set()}; use.set(u, o); } o.n++; o.s.add(seg); }
       let dropped = 0;
       for(const [k, r] of MEAS){ const u = r && r[6]; const o = u && use.get(u); if(o && o.n >= 4 && o.s.size >= 3){ r[6] = null; dropped++; } }
+      /* 1.2.339 (user, 15 Dec 2026: "I don't want you to mix the models up due to the name ... There cannot be any mistakes and
+         mix-ups"): one picture on two different girls (Line Brems' photo on Line Holpert, Blow Models) is never kept on either -
+         a picture is hers only when every link it sits on is the same person: the same id at the agency, or the same address
+         name, and measurements that agree. The card then looks for her own photo. */
+      const idOf = window.__illuIdOf || (() => ''), coreOf = window.__illuCoreOf || (h => String(h || '').toLowerCase());
+      const host = k => { try{ return new URL(k).hostname.replace(/^www\./, ''); }catch(e){ return ''; } };
+      const agree = (a, b) => { const lim = [2, 3, 3, 3, 1]; for(let i = 0; i < 5; i++){ const x = parseFloat(a[i]), y = parseFloat(b[i]); if(x > 0 && y > 0 && Math.abs(x - y) > lim[i]) return false; } return true; };
+      const byPic = new Map();
+      for(const [k, r] of MEAS){ const u = r && r[6]; if(!u) continue; if(!byPic.has(u)) byPic.set(u, []); byPic.get(u).push([k, r]); }
+      let crossed = 0;
+      for(const list of byPic.values()){
+        if(list.length < 2) continue;
+        const [k0, r0] = list[0], id0 = idOf(k0), c0 = coreOf(k0), h0 = host(k0);
+        /* (the very same measurements do not make two addresses one girl: when a girl's page is gone, the agency's site sends
+           her address to another girl's page, and both were read from that one page - Line Holpert / Line Brems) */
+        const same = list.every(([k, r]) => host(k) === h0 && ((id0 && idOf(k) === id0) || (!id0 && !idOf(k) && (coreOf(k).startsWith(c0) || c0.startsWith(coreOf(k))))) && agree(r0, r));
+        if(same) continue;
+        for(const [, r] of list){ if(r[6]){ r[6] = null; crossed++; } }
+      }
+      window.__illuCrossedPhotos = crossed;
       window.__illuSharedPhotos = dropped;
     }catch(e){}
     await loadEdits();

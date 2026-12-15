@@ -26,7 +26,11 @@ let bvURL = '';              // the object URL on screen now, freed when it chan
 
 const bvNorm = s => String(s || '').normalize('NFC').toLowerCase()
   .replace(/[‐-―]/g, '-').replace(/\s+/g, ' ').trim();
+/* 1.2.339 (user, 15 Dec 2026: no mix-ups between models of one name): a card keeps the exact name of its own folder (c.fd), set
+   when the folder is made; it is used everywhere, so a card renamed or moved to another agency still finds HER folder, and two
+   girls of one name never share one. Cards made before keep "Name - Agency". */
 function bvFolderName(c){
+  if(c && c.fd) return String(c.fd);
   return [String(c.nm || '').trim(), String(c.ag || '').trim()].filter(Boolean).join(' - ');
 }
 /* "1. BOOK", "1.BOOK", "BOOK" and "book" are all the first tab */

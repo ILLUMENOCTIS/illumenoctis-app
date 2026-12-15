@@ -100,9 +100,24 @@ document.head.appendChild(st);
       if (!quiet) toast('Dropbox folder could not be made (' + ((d && d.why) || 'unknown') + ')'); }
     return false;
   }
+  /* 1.2.339: the folder name is HER own - when another card (another girl of the same name at the same agency) already uses
+     "Name - Agency", hers gets the end of her own page address: "SABINA (sabina-2) - NN Models". Saved on her card (c.fd). */
+  function freeFolderName(bid, c) {
+    const base = String(c.nm).trim(), ag = String(c.ag).trim();
+    const used = new Set(); try { for (const o of BOOK.values()) if (o && o.id !== bid) used.add(bvFolderName(o).toLowerCase()); } catch (e) {}
+    let nm = base + ' - ' + ag; if (!used.has(nm.toLowerCase())) return nm;
+    let tag = ''; try { tag = decodeURIComponent(new URL(c.k).pathname).split('/').filter(Boolean).pop() || ''; } catch (e) {}
+    tag = tag.replace(/\.(html?|php|web)$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40) || bid.slice(-5);
+    nm = base + ' (' + tag + ') - ' + ag; if (!used.has(nm.toLowerCase())) return nm;
+    return base + ' (' + bid.slice(-5) + ') - ' + ag;
+  }
   async function make(bid, c) {
     if (done[bid]) return;
-    const r = await window.illu.bookingFolder(c.nm, c.ag);
+    const card = (typeof BOOK !== 'undefined' && BOOK.get(bid)) || null;
+    let fd = card && card.fd ? String(card.fd) : '';
+    if (!fd && card) { fd = freeFolderName(bid, card); card.fd = fd; try { saveBook(bid, true); } catch (e) {} }
+    const i = fd.lastIndexOf(' - ');
+    const r = await window.illu.bookingFolder(i > 0 ? fd.slice(0, i) : c.nm, i > 0 ? fd.slice(i + 3) : c.ag);
     if (r && r.ok) {
       done[bid] = r.path; save();
       const newDrop = dropResult(bid, r.drop, true);
@@ -128,7 +143,7 @@ document.head.appendChild(st);
         if (done[bid] && c.st === 'proc') makeDrop(bid);
         if (done[bid] || c.st !== 'proc' || !nm || !ag) { clearTimeout(timers.get(bid)); continue; }
         clearTimeout(timers.get(bid));
-        timers.set(bid, setTimeout(() => make(bid, { nm, ag }), 6000));
+        timers.set(bid, setTimeout(() => make(bid, { nm, ag, k: c.k }), 6000));
       }
     }, () => {});
   });
@@ -303,7 +318,7 @@ document.head.appendChild(st);
       const cand = ms.filter(m => { const mt = fold(m.nm).split(' ').filter(Boolean); return mt.length >= 2 && mt[0] === tk[0] && mt.slice(1).join(' ').startsWith(rest); });
       const uniq = [...new Map(cand.map(m => [m.key, m])).values()];
       let pick = uniq.length === 1 ? uniq[0] : null;
-      if (!pick && uniq.length > 1) { const l = uniq.filter(liked); if (l.length === 1) pick = l[0]; }
+      /* 1.2.339: two girls fit the name - neither is picked (it used to take the one in Favorites) */
       if (pick) out.set(pick.key, pick);
     };
     for (let i = 0; i < lines.length; i++) {

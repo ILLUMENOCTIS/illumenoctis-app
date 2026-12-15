@@ -79,9 +79,32 @@
   const nameParts = c => { const p = String(c.nm || '').trim().toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean); return {first: p[0] || '', last: p.length > 1 ? p[p.length - 1] : ''}; };
   const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const COMMONW = /^(is|was|and|has|had|have|will|would|can|could|from|for|to|in|at|on|the|with|who|she|her|our|your|this|that|did|does|as|or|but|not|also|just|now|still|today|tomorrow|available|arrives|arrived|arriving|leaves|left|book|snaps|polas|polaroids|digitals|video|videos|measurements|update|news|details|info|please|thank|thanks|dear|hi|hello|x+|re|fw|fwd|mdi|model|models|management|agency|in|out)$/;
+  /* 1.2.339 (user, 15 Dec 2026: "I don't want you to mix the models up due to the name. Even if they are from the same agency"):
+     another girl of her first name at her agency (NN Models: SABINA /sabina and /sabina-2). Then her first name alone in an
+     email says nothing - the email has to carry her page address, or her name with the part that tells them apart. */
+  function twinsOf(c){
+    const out = []; let host = ''; try{ host = new URL(c.k).hostname.replace(/^www\./, ''); }catch(e){ return out; }
+    const {first} = nameParts(c); if(first.length < 2) return out;
+    let mine = ''; try{ mine = normKey(c.k); }catch(e){}
+    try{ for(const n of (window.__illuNets ? window.__illuNets() : [])){ if(String(n.domain || '').replace(/^www\./, '') !== host) continue;
+      for(const g of (window.__illuPersonsOf ? window.__illuPersonsOf(n.boards) : [])){
+        if(g.al.some(x => x.key === mine)) continue;
+        const nm = String(g.al[0].m[0] || '').toLowerCase().normalize('NFC');
+        if(nm.split(/[\s.]+/)[0] === first) out.push({nm, keys: g.al.map(x => x.key)});
+      } } }catch(e){}
+    return out;
+  }
+  const TWIN = new Map();
   function nameOk(c, subject, text){
     const {first, last} = nameParts(c); if(first.length < 2) return true;
     const t = (String(subject || '') + ' \n ' + String(text || '')).toLowerCase();
+    let tw = TWIN.get(c.id); if(!tw){ tw = twinsOf(c); TWIN.set(c.id, tw); setTimeout(() => TWIN.delete(c.id), 60000); }
+    if(tw.length){
+      const slug = (() => { try{ return decodeURIComponent(new URL(c.k).pathname).toLowerCase().replace(/\/+$/, ''); }catch(e){ return ''; } })();
+      if(slug && slug.length > 3 && new RegExp(rx(slug) + '(?![\\p{L}\\d-])', 'u').test(t)) return true;   // her own page address (not /sabina-2 for /sabina)
+      if(!last) return false;                                                    // "Sabina" alone: could be either girl
+      return t.includes(first + ' ' + last) && !tw.some(o => o.nm !== first + ' ' + last && t.includes(o.nm) && o.nm.length > (first + ' ' + last).length);
+    }
     if(!new RegExp('(^|[^\\p{L}])' + rx(first) + '(?=$|[^\\p{L}])', 'u').test(t)) return false;
     if(!last) return true;
     if(t.includes(first + ' ' + last)) return true;
@@ -394,8 +417,20 @@
     m.querySelector('.gfprog').hidden = false;
     const b = m.querySelector('[data-gfgo]'); b.textContent = T('Stop', '중지'); b.dataset.gfstop = '1'; b.removeAttribute('data-gfgo'); b.classList.remove('clokb');
     m.querySelector('[data-clx]').hidden = true;
-    const r = await illu.getFilesRun(JOB, {folder: bvFolderName(c), first: String(c.nm || '').trim()}, groups, where).catch(e => ({ok: false, failed: [String(e && e.message || e)]}));
+    /* 1.2.339: before anything is saved, a few of the photos are compared with her own photos (illu-face.js); when they are
+       clearly someone else, nothing is saved and this window says so - "Save anyway" saves them all the same */
+    const doRun = async force => {
+    const r = await illu.getFilesRun(JOB, {folder: bvFolderName(c), first: String(c.nm || '').trim(), id: c.id, face: !force}, groups, where).catch(e => ({ok: false, failed: [String(e && e.message || e)]}));
     JOB = null;
+    if(r && r.faceNo && m.isConnected){
+      m.querySelector('.clbox').innerHTML = '<h3>' + T('Nothing was saved', '저장하지 않았습니다') + '</h3>' +
+        '<p class="clsub gfbad"><b>' + E(T('The faces in these photos do not match ' + (c.nm || 'her') + '’s own photos.', '이 사진의 얼굴이 ' + (c.nm || '') + '의 사진과 다릅니다.')) + '</b><br>' +
+        E(T('Check that these files are for her. Compared: ' + (r.faceNo.imgFaces || 0) + ' new photo(s) with her ' + (r.faceNo.refFaces || 0) + ' photo(s).', '이 모델의 파일이 맞는지 확인하세요. 새 사진 ' + (r.faceNo.imgFaces || 0) + '장을 이 모델의 사진 ' + (r.faceNo.refFaces || 0) + '장과 비교했습니다.')) + '</p>' +
+        '<div class="clbtns"><button type="button" class="bvbtn" data-clx>' + T('Close', '닫기') + '</button><button type="button" class="bvbtn" data-gfforce>' + T('Save anyway', '그래도 저장') + '</button></div>';
+      const fb = m.querySelector('[data-gfforce]');
+      if(fb) fb.onclick = () => { fb.disabled = true; fb.textContent = T('Saving…', '저장 중…'); JOB = 'gf' + Date.now(); m.__job = JOB; doRun(true); };
+      return;
+    }
     if(m.isConnected){
       const w = r.where || {};
       const line = k => w[k] ? (k === 'pc' ? T('Z: drive', 'Z: 드라이브') : k === 'z' ? T('Z: drive', 'Z: 드라이브') : 'Dropbox') + ': ' + w[k].saved + T(' saved', '개 저장') + (w[k].same ? ', ' + w[k].same + T(' already there', '개 이미 있음') : '') + (w[k].failed ? ', ' + w[k].failed + T(' not saved', '개 저장 못 함') + (w[k].why ? ' (' + E(w[k].why) + ')' : '') : '') : '';
@@ -406,6 +441,8 @@
     }
     /* the folder on screen shows what came in */
     try{ const g = BVLOAD.get(c.id); if(bv && bv.id === c.id && typeof bvOpenSrc === 'function') bvOpenSrc(c, g && g.loc ? g.loc : (where.includes('dbx') ? 'dbx' : 'pc'), true); }catch(e){}
+    };
+    await doRun(false);
   }
   if(window.illu && illu.onGetFiles) illu.onGetFiles(s => {
     const m = document.querySelector('.clmod'); if(!m || m.__job !== s.job) return;

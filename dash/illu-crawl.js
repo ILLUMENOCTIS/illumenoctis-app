@@ -197,7 +197,8 @@
       for(const b of boards) for(const m of b.m){
         const h = hrefOf(b, m); if(!/^https?:/i.test(h)) continue;
         const k = normKey(h); if(seen.has(k)) continue; seen.add(k);
-        const pk = String(m[0] || '').toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, '') + '|' + core(h);
+        /* 1.2.339: her id at the agency is part of who she is (two girls of one name are read apart) */
+        const pk = String(m[0] || '').toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, '') + '|' + core(h) + '|' + (window.__illuIdOf ? window.__illuIdOf(h) : h);
         const rec = MEAS.get(k), done = !!(rec && (rec[0] != null || rec[1] != null));   // 1.2.146: only a shoe size on file (2pm.dk) is read again
         const p = person.get(pk) || {done: false, todo: null};
         if(done) p.done = true; else if(!p.todo) p.todo = [k, h];
@@ -214,8 +215,14 @@
         const r = await TO(illu.crawlProfile(h), 180000);
         st.read++; L.read++; C.read++;
         /* 1.2.170: a photo already standing for 2 other models of this agency is its logo / placeholder - never kept */
-        if(r && r.ok && r.rec && r.rec[6]){ const u = r.rec[6], same = Object.keys(E).filter(x => x !== k && E[x] && E[x][6] === u);
-          if(same.length >= 2){ r.rec[6] = null; for(const x of same){ E[x][6] = null; try{ const m = MEAS.get(x); if(m) m[6] = null; }catch(er){} } } }
+        /* 1.2.339: a photo already on ANOTHER girl of this agency (not the same person by id / address and measurements) is
+           neither's - dropped from both (Line Brems' photo was on Line Holpert) */
+        const sameP = x => { try{ const id = window.__illuIdOf; const a = id ? id(x) : '', b = id ? id(k) : '';
+          const c1 = (window.__illuCoreOf || (h => h))(x), c2 = (window.__illuCoreOf || (h => h))(k);
+          const ok = (a && a === b) || (!a && !b && (c1.startsWith(c2) || c2.startsWith(c1)));
+          if(!ok) return false; const m1 = E[x], m2 = r.rec; for(let i = 0; i < 5; i++){ const p = parseFloat(m1[i]), q = parseFloat(m2[i]); if(p > 0 && q > 0 && Math.abs(p - q) > [2, 3, 3, 3, 1][i]) return false; } return true; }catch(e){ return false; } };
+        if(r && r.ok && r.rec && r.rec[6]){ const u = r.rec[6], same = Object.keys(E).filter(x => x !== k && E[x] && E[x][6] === u && !sameP(x));
+          if(same.length >= 1){ r.rec[6] = null; for(const x of same){ E[x][6] = null; try{ const m = MEAS.get(x); if(m) m[6] = null; }catch(er){} } } }
         if(r && r.ok && r.rec){ E[k] = r.rec; if(window.__measPut) window.__measPut(k, r.rec); else MEAS.set(k, r.rec); st.measured++; L.ok++; C.found++; since++; }
         else if(r && r.gone) st.gone++;
         else if(r && /no measurements/.test(r.error || '')){
