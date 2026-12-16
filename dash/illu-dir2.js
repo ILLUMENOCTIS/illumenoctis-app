@@ -2590,7 +2590,7 @@
   const ucTileKey = u => u.dataset.uck || u.dataset.ivk || ((u.querySelector('[data-d2k]') || {}).dataset || {}).d2k || '';
   function ucTileHref(u, k){ try{ const i = typeof keyInfo === 'function' ? keyInfo(k) : null; if(i && i.href) return i.href; }catch(e){} return /^https?:/i.test(k) ? k : ''; }
   function ucTilePaint(u){
-    const k = ucTileKey(u), t = TS.get(k); if(!t) return;
+    const k = ucTileKey(u), t = TS.get(k); if(!t || t.quiet) return;
     const im = u.querySelector('.ucph img.ivmat') || u.querySelector('.ucph img'), cnt = u.querySelector('.uccnt');
     const n = t.list ? t.list.length : 0;
     if(cnt){ cnt.textContent = t.state === 'loading' ? '…' : n > 1 ? (t.i + 1) + ' / ' + n : t.state === 'none' ? '1 / 1' : ''; cnt.classList.toggle('on', !!cnt.textContent); }
@@ -2605,28 +2605,45 @@
       const c = im.closest('.litpic'); if(c){ c.classList.remove('imgfail'); if(im.complete && im.naturalWidth > 1) c.classList.add('gotimg'); }
     }
   }
+  /* 1.2.342 (user, 16 Dec 2026: "when I check the slideshow through the mini version, it still takes a considerable amount of
+     time to load. can we make it the slideshow images appear faster"): the card now reads further ahead - the next 3 photos
+     (and the one before) after every step instead of only the next one, and her first 2 photos already while the mouse rests
+     on the card (when her photo list is read ahead), so ‹ › show them at once. Same photos, same size (900 px). */
+  const ucTileSrc = x => /^\/_blob\//.test(x) ? x : slImg(x, 900);
+  function ucTileAhead(t, from, n, back){ try{ if(!window.__illuWarm || !t || !t.list) return; const w = [];
+    for(let j = from; j < Math.min(t.list.length, from + n); j++) if(j > 0) w.push(ucTileSrc(t.list[j]));
+    if(back && from - 2 > 0) w.push(ucTileSrc(t.list[from - 2]));
+    if(w.length) window.__illuWarm(w); }catch(e){} }
+  function ucTileLoad(u, k, paint){
+    const im = u.querySelector('.ucph img.ivmat') || u.querySelector('.ucph img');
+    const first = im ? (im.dataset.orig || im.currentSrc || im.src || '') : '';
+    /* quiet: read ahead on a resting mouse - the card shows nothing of it until ‹ › is pressed */
+    const t = {list: first ? [first] : [], i: 0, state: 'loading', quiet: !paint}; TS.set(k, t); if(paint) ucTilePaint(u);
+    const href = ucTileHref(u, k); t.href = href;
+    return t.wait = (async () => {
+    try{
+      if(!(window.illu && window.illu.modelPhotos) || !href) throw 0;
+      const r = await window.illu.modelPhotos(href);
+      const mk = fileKey(first);
+      const fk = first ? samePic(first) : '';
+      const more = onePerPic(((r && r.photos) || []).map(x => x.url || x).filter(Boolean)).filter(x => (!mk || fileKey(x) !== mk) && (!fk || samePic(x) !== fk));
+      t.list = (first ? [first] : []).concat(more); t.state = t.list.length > 1 ? 'ok' : 'none';
+    }catch(e){ t.state = 'none'; }
+    return t;
+    })();
+  }
   async function ucTileStep(u, d){
     const k = ucTileKey(u); if(!k) return;
     let t = TS.get(k);
+    if(t && t.quiet){ t.quiet = false; if(t.state === 'loading'){ ucTilePaint(u); await t.wait; document.querySelectorAll('.uc').forEach(x => { if(ucTileKey(x) === k) ucTilePaint(x); }); } }
     if(!t){
-      const im = u.querySelector('.ucph img.ivmat') || u.querySelector('.ucph img');
-      const first = im ? (im.dataset.orig || im.currentSrc || im.src || '') : '';
-      t = {list: first ? [first] : [], i: 0, state: 'loading'}; TS.set(k, t); ucTilePaint(u);
-      const href = ucTileHref(u, k); t.href = href;
-      try{
-        if(!(window.illu && window.illu.modelPhotos) || !href) throw 0;
-        const r = await window.illu.modelPhotos(href);
-        const mk = fileKey(first);
-        const fk = first ? samePic(first) : '';
-        const more = onePerPic(((r && r.photos) || []).map(x => x.url || x).filter(Boolean)).filter(x => (!mk || fileKey(x) !== mk) && (!fk || samePic(x) !== fk));
-        t.list = (first ? [first] : []).concat(more); t.state = t.list.length > 1 ? 'ok' : 'none';
-      }catch(e){ t.state = 'none'; }
+      t = await ucTileLoad(u, k, true);
       document.querySelectorAll('.uc').forEach(x => { if(ucTileKey(x) === k) ucTilePaint(x); });
     }
     if(t.state === 'loading' || !t.list || t.list.length < 2){ ucTilePaint(u); return; }
     t.i = Math.max(0, Math.min(t.list.length - 1, t.i + d));
     document.querySelectorAll('.uc').forEach(x => { if(ucTileKey(x) === k) ucTilePaint(x); });
-    try{ const nx = t.list[t.i + 1]; if(nx && window.__illuWarm) window.__illuWarm([/^\/_blob\//.test(nx) ? nx : slImg(nx, 900)]); }catch(e){}   /* 1.2.268 */
+    ucTileAhead(t, t.i + 1, 3, true);   /* 1.2.268: the next one; 1.2.342: the next 3 and the one before */
   }
   /* 1.2.268: resting the mouse on a card for a moment reads her photo list ahead (addresses only, kept on this computer),
      so ‹ › on the card and her slideshow start at once; one card at a time */
@@ -2635,7 +2652,9 @@
       const u = ucTileOf(e.target); if(!u || hvBusy) return; clearTimeout(hvT);
       hvT = setTimeout(() => { const k = ucTileKey(u); if(!k || asked.has(k) || !u.matches(':hover') || !(window.illu && window.illu.modelPhotos) || window.illu.web) return;
         const href = ucTileHref(u, k); if(!href) return; asked.add(k); hvBusy = true;
-        Promise.resolve(window.illu.modelPhotos(href)).catch(() => {}).then(() => { hvBusy = false; }); }, 450);
+        /* 1.2.342: her list is kept for ‹ › (nothing on the card changes) and her next 2 photos are fetched while the mouse stays */
+        if(TS.has(k)){ Promise.resolve(window.illu.modelPhotos(href)).catch(() => {}).then(() => { hvBusy = false; }); return; }
+        ucTileLoad(u, k, false).then(t => { hvBusy = false; if(t.state === 'ok' && u.isConnected && u.matches(':hover')) ucTileAhead(t, 1, 2); }, () => { hvBusy = false; }); }, 450);
     }, true);
   }
   document.addEventListener('click', e => {
