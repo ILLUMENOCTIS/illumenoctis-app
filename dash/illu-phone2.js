@@ -175,6 +175,10 @@
   #shsub2:not([hidden]):not(:has(> :nth-child(5))){display:flex!important;overflow:hidden!important;gap:2px!important}
   #shsub2:not([hidden]):not(:has(> :nth-child(5))) > button{flex:1 1 auto!important;min-width:0!important;justify-content:center!important;padding-left:clamp(3px,1.2vw,8px)!important;padding-right:clamp(3px,1.2vw,8px)!important;font-size:clamp(10.5px,3.15vw,13.5px)!important;gap:clamp(2px,1vw,5px)!important;white-space:nowrap!important}
   #shsub2:not([hidden]):not(:has(> :nth-child(5))) > button em{font-size:clamp(10px,2.9vw,12px)!important;padding:0 clamp(3px,1.2vw,6px)!important}
+  /* 1.2.341: the Team Vote row has 5 tabs (Waiting · I voted · Tie · Approved · Cancelled) - it fits the screen too, slightly smaller */
+  #shsub2.vone:not([hidden]){display:flex!important;overflow:hidden!important;gap:1px!important;padding:3px!important}
+  #shsub2.vone:not([hidden]) > button{flex:1 1 auto!important;min-width:0!important;justify-content:center!important;padding-left:clamp(2px,.9vw,8px)!important;padding-right:clamp(2px,.9vw,8px)!important;font-size:clamp(10px,2.85vw,13px)!important;gap:clamp(2px,.8vw,5px)!important;white-space:nowrap!important}
+  #shsub2.vone:not([hidden]) > button em{font-size:clamp(9.5px,2.6vw,12px)!important;padding:0 clamp(2px,.9vw,6px)!important}
   #d2bar.d2phon{z-index:9000!important}
   #d2phsheet.on{bottom:var(--d2phnav,0px)!important}
   #d2phsheet .fpscroll{display:flex!important;flex-wrap:wrap!important;gap:8px!important;overflow:visible!important;width:100%;mask-image:none!important;-webkit-mask-image:none!important}

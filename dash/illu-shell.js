@@ -203,7 +203,8 @@
         if(e.target.closest('[data-bkmine]')){ try{ window.__illuBkMine(); }catch(er){} return; }
         const t = e.target.closest('[data-shsub]'); if(!t) return;
         goingFromShell = true; try{ go(t.dataset.shsub); } finally { goingFromShell = false; }
-        if(t.dataset.bptab){ try{ window.__illuBkSetTab(t.dataset.bptab); }catch(er){} later(); } }); }
+        if(t.dataset.bptab){ try{ window.__illuBkSetTab(t.dataset.bptab); }catch(er){} later(); }
+        if(t.dataset.vsub){ try{ window.__illuVoteSetSub(t.dataset.vsub); }catch(er){} later(); } }); }
     if(b2.previousElementSibling !== bar) bar.parentNode.insertBefore(b2, bar.nextSibling);
     b2.hidden = false;
     let h2;
@@ -219,8 +220,20 @@
         (exists('stay') ? '<button type="button" role="tab" data-shsub="stay" aria-selected="' + (page === 'stay') + '" class="' + (page === 'stay' ? 'on' : '') + '"><span>' + H(cur.sub.stay ? L(cur.sub.stay[0], cur.sub.stay[1]) : tabText('stay')) + '</span>' + (sc ? '<em>' + H(sc) + '</em>' : '') + '</button>' : '') +
         '<button type="button" role="tab" data-bkhist aria-haspopup="menu" aria-selected="' + onH + '" class="shhist' + (onH ? ' on' : '') + '"><span>' + H(onH ? (T.tab === 'done' ? L('Completed', '완료') : L('Cancelled', '취소')) : L('History', '지난 부킹')) + '</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>' +
         (page === 'bk' ? '<button type="button" class="shmine' + (T.mine ? ' on' : '') + '" data-bkmine aria-pressed="' + !!T.mine + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>' + H(L('Only mine', '내 카드만')) + '</span></button>' : '');
+    } else if(cur && cur.id === 'vote' && window.__illuVoteTabs){
+      /* 1.2.341 (user, 16 Dec 2026: "I think it looks too messy. Can we simplify it?" -> "Let's go with A"): Team Vote is one
+         row of tabs - Waiting for my vote · I voted · Tie-breaker · Approved · Cancelled - instead of Voting plus a second
+         Waiting / I voted switch inside the page. Both of the first two open the Team Vote page (data-vsub picks the list). */
+      const V = window.__illuVoteTabs(), onT = page === 'team';
+      const vb = (v, en, ko, sen, sko, n, hot) => { const on = onT && V.tab === v;
+        return '<button type="button" role="tab" data-shsub="team" data-vsub="' + v + '" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '"><span><span class="shlg">' + H(L(en, ko)) + '</span><span class="shsm">' + H(L(sen, sko)) + '</span></span><em' + (hot && n > 0 ? ' class="hot"' : '') + '>' + n + '</em></button>'; };
+      h2 = vb('to', 'Waiting for my vote', '내 투표 대기', 'Waiting', '대기', V.to, true) + vb('done', 'I voted', '내가 투표한 카드', 'I voted', '투표함', V.done) +
+        inner.filter(x => x !== 'team').map(x => { const c = tabCount(x), lb = cur.sub[x] ? L(cur.sub[x][0], cur.sub[x][1]) : tabText(x), hot = x === 'tie' && /^[1-9]/.test(String(c || ''));
+          const sl = x === 'tie' ? L('Tie', '타이') : lb;
+          return '<button type="button" role="tab" data-shsub="' + x + '" aria-selected="' + (x === page) + '" class="' + (x === page ? 'on' : '') + '"><span><span class="shlg">' + H(lb) + '</span><span class="shsm">' + H(sl) + '</span></span>' + (c ? '<em' + (hot ? ' class="hot"' : '') + '>' + H(c) + '</em>' : '') + '</button>'; }).join('');
     } else h2 = inner.map(x => { const c = tabCount(x), lb = cur.sub[x] ? L(cur.sub[x][0], cur.sub[x][1]) : tabText(x), hot = x === 'tie' && /^[1-9]/.test(String(c || ''));
       return '<button type="button" role="tab" data-shsub="' + x + '" aria-selected="' + (x === page) + '" class="' + (x === page ? 'on' : '') + '"><span>' + H(lb) + '</span>' + (c ? '<em' + (hot ? ' class="hot"' : '') + '>' + H(c) + '</em>' : '') + '</button>'; }).join('');
+    b2.classList.toggle('vone', !!(cur && cur.id === 'vote' && window.__illuVoteTabs));
     if(b2.__h !== h2){ b2.__h = h2; b2.innerHTML = h2; }
   }
 
@@ -855,6 +868,8 @@ body.shextra #appbar #shtitle{display:block}
 #shsub button em.hot,#shsub2 button em.hot{background:#FDE7D6;color:#B4540A}
 #shsub2{display:flex;gap:4px;flex-wrap:wrap;width:fit-content;max-width:100%;margin:-4px 0 14px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surf2,#f6f4f7);font-family:var(--sans,Inter,system-ui,sans-serif)}
 #shsub2[hidden]{display:none}
+#shsub2 .shsm{display:none}
+@media (max-width:760px){#shsub2 .shlg:has(+ .shsm){display:none}#shsub2 .shsm{display:inline}}
 #shsub2 button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:0;border-radius:9px;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--mut,var(--faint));cursor:pointer;white-space:nowrap}
 #shsub2 button:hover{color:var(--ink)}
 #shsub2 button.on{background:var(--surf,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(30,20,40,.12)}

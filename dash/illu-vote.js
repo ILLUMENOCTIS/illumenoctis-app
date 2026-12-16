@@ -2484,13 +2484,23 @@
       ddList('cwhodd', '<span class="ivddk">' + L('Sent by', '보낸 사람') + '</span>' + (pick ? capDisc(pick) + H(pname(pick)) : L('Everyone', '모두')), '', [['cwho=all', L('Everyone', '모두'), allStates().filter(s => s.open).length, !pick]].concat(ppl.map(p => ['cwho=' + H(p), capDisc(p) + H(pname(p)), all.filter(s => s.o.by === p).length, pick === p]))) +
       '<span class="ivsp"></span>' + remindBtn() + (tab === 'to' ? seg('corder', [['old', L('Oldest first', '오래된 순')], ['new', L('Newest first', '최신 순')]]) +
         '<select class="ivts ivcos" data-ivcorder aria-label="' + H(L('Order', '순서')) + '"><option value="old"' + ((VS.corder || 'old') === 'old' ? ' selected' : '') + '>' + L('Oldest first', '오래된 순') + '</option><option value="new"' + (VS.corder === 'new' ? ' selected' : '') + '>' + L('Newest first', '최신 순') + '</option></select>' : '') + '</div>' +
-      subTabs('vsub', tab, to.length, vd.length);
+      /* 1.2.341 (user, 16 Dec 2026, demo option A "One row of tabs"): Waiting for my vote / I voted now sit in the Team Vote
+         tab row beside Tie-breaker, Approved and Cancelled (see illu-shell.js), so this page has no second switch row. */
+      '';
     const cw = st => '<div class="ivcw">' + mcard(st.k) + (tab === 'to' ? '<div class="ivcap">' + H(L('Sent by ', '보낸 사람: ') + pname(st.o.by) + ' · ' + when(st.o.at)) + '</div>' + stPill(st.k) : votedCap(st)) + offBox(st.k, st) + '</div>';
     const list = tab === 'to' ? to : vd;
     return head + (list.length ? '<div class="ivgrid ivtv">' + list.map(cw).join('') + '</div>'
       : tab === 'to' ? empty(L('Nothing waiting for your vote', '내 투표를 기다리는 카드가 없습니다'), L('When someone presses Send to Team Vote on a card, it shows here for you to vote on. Cards you voted on are under I voted.', '누군가 카드에서 팀 투표로 보내기를 누르면 여기에 보입니다. 투표한 카드는 내가 투표한 카드에 있습니다.'))
       : empty(L('You have not voted yet', '아직 투표한 카드가 없습니다'), L('Vote on a card and it moves here.', '투표하면 카드가 여기로 옵니다.')));
   }, () => allStates().filter(needMe).length || '');
+  /* 1.2.341: the shell's Team Vote row reads which list is open and its two counts (same filters as the page),
+     and switches between them. */
+  window.__illuVoteTabs = () => { try{
+    const ppl = people(), pick = VS.cwho && ppl.includes(VS.cwho) ? VS.cwho : '';
+    const by = st => (!pick || st.o.by === pick) && gw(st);
+    return {tab: VS.vsub === 'done' ? 'done' : 'to', to: allStates().filter(needMe).filter(by).length, done: myVoted().filter(by).length};
+  }catch(e){ return {tab: 'to', to: 0, done: 0}; } };
+  window.__illuVoteSetSub = v => { VS.vsub = v === 'done' ? 'done' : 'to'; saveVS(); try{ const p = PAGES.get('team'); if(p){ p.el.__h = ''; p.render(); } }catch(e){} };
   /* 1.2.202 (user, 16 Nov 2026, approved demo "Today's Board vote bar" style 2 - Quiet switch): a light grey track, the
      chosen tab a white raised button, counts in grey - orange when something needs me (votes waiting, Approved cards
      waiting for the final confirmation). Today's Board also gets Approved and Cancelled. */
