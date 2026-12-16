@@ -716,20 +716,26 @@
       ((D2.showRemoved || D2.hidMod) ? '<button type="button" class="d2showrm" data-d2hidback>← Back to the list</button>' : '') +
       '</div>';
   }
+  /* 1.2.340 (user, 16 Dec 2026: "why is the program lagging?"): the Hidden Models page drew all of its cards (1,693 on
+     16 Dec: 55,000 page elements, 1,661 photos) on every redraw of the Directory - about 2 s of freeze per click. Now
+     60 at a time, newest first, with "Show more" */
+  const HIDPAGE = 60;
   function hidModPanel(){
     const L0 = hidModList();
+    const shown = Math.min(L0.length, Math.max(HIDPAGE, D2.hidShown || HIDPAGE)), L1 = L0.slice(0, shown);
     const when = t => { try{ return t ? new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : ''; }catch(e){ return ''; } };
     const who = id => { try{ return (PEOPLE.get(id) || {}).n || ''; }catch(e){ return ''; } };
     return '<div class="d2ph"><div class="d2ph1"><span class="d2hidt">Hidden</span><span class="d2pm">Not shown in the Directory, boards or search for anyone else · nothing is deleted</span></div>' +
       '<div class="d2ph2"><button type="button" class="d2pill" data-d2hidag>Hidden Agencies <s>' + REMOVED.size + '</s></button><span class="d2hidgt" aria-hidden="true">›</span><button type="button" class="d2pill on" data-d2hidmod aria-pressed="true">Hidden Models <s>' + L0.length + '</s></button></div></div>' +
       '<div class="d2body">' + (!L0.length ? '<div class="d2empty"><p>No hidden models. Hide a model with “Hide this model” at the bottom of her side panel.</p></div>' :
-      '<div class="d2grid d2hidgrid">' + L0.map(m => {
+      '<div class="d2grid d2hidgrid">' + L1.map(m => {
         let pc = ''; try{ const f = litFacts({key: m.k, nm: m.nm, href: m.href}); pc = picCell(m.k, m.nm, f && f.photo); }catch(e){}
         return '<article class="uc d2hidcard"><div class="ucimg"><div class="ucph">' + pc + '</div><span class="d2hidtag">Hidden</span></div>' +
           '<div class="d2hidft"><b>' + esc(m.nm || m.k) + '</b><s>' + esc([m.ag, m.co].filter(Boolean).join(' · ')) + '</s>' +
           '<s>' + esc((m.why === 'gone' ? 'Left the board · ' : '') + 'hidden ' + when(m.at) + (who(m.by) ? ' by ' + who(m.by) : '')) + '</s>' +
           '<button type="button" class="d2hidshow" data-d2mshow="' + esc(m.k) + '">Show again</button></div></article>';
-      }).join('') + '</div>') + '</div>';
+      }).join('') + '</div>' +
+      (shown < L0.length ? '<div class="d2hidmorew"><span>' + shown + ' of ' + L0.length + '</span><button type="button" class="d2showrm d2hidmore" data-d2hidmore>Show ' + Math.min(HIDPAGE, L0.length - shown) + ' more</button></div>' : '')) + '</div>';
   }
   function panel(r, byMeas){
     if(D2.hidMod && canRemove()) return hidModPanel();
@@ -2014,6 +2020,10 @@
   document.addEventListener('click', e => {
     if(VIEW !== 'dir' || !e.target.closest) return;
     const ag = e.target.closest('[data-d2ag]');
+    /* 1.2.340 (user, 16 Dec 2026: "Why is Selective Management in Hidden Agencies category?"): an agency clicked while the
+       Hidden Models page is open leaves that page and opens the agency (it used to stay on the hidden cards, so the agency
+       looked hidden) */
+    if(ag && D2.hidMod){ D2.hidMod = false; D2.sel = -1; }
     if(ag && ag.dataset.d2ag === D2.sel){ deselect(); return; }   // the chosen one again: put it down
     if(ag){
       D2.sel = ag.dataset.d2ag; D2.bmore = false; D2.open = ''; D2.bopen = false;
@@ -2050,7 +2060,8 @@
     /* 1.2.211 (user: "I'm not able to see the names of the hidden agencies"): the search box and the filters were still on
        (e.g. "ANGER" + Europe), so the list said none matched - Hidden Agencies always lists all of them */
     if(e.target.closest('[data-d2hidag]')){ try{ const q = $('#d2q'); if(q && q.value){ q.value = ''; q.dispatchEvent(new Event('input', {bubbles: true})); } clearAll(); }catch(err){} D2.showRemoved = true; D2.hidMod = false; D2.sel = -1; D2.listTop = 0; D2.keepTop = true; refresh(); return; }
-    if(e.target.closest('[data-d2hidmod]')){ D2.hidMod = true; D2.showRemoved = false; D2.sel = -1; D2.keepTop = true; refresh(); return; }
+    if(e.target.closest('[data-d2hidmod]')){ D2.hidMod = true; D2.hidShown = HIDPAGE; D2.showRemoved = false; D2.sel = -1; D2.keepTop = true; refresh(); return; }
+    if(e.target.closest('[data-d2hidmore]')){ D2.hidShown = (D2.hidShown || HIDPAGE) + HIDPAGE; refresh(); return; }
     if(e.target.closest('[data-d2hidback]')){ D2.hidMod = false; D2.showRemoved = false; D2.sel = -1; D2.listTop = 0; D2.keepTop = true; refresh(); return; }
     const ms0 = e.target.closest('[data-d2mshow]');
     if(ms0){ const k = ms0.dataset.d2mshow, rec = (typeof MDEL !== 'undefined' && MDEL.get(k)) || {}; ms0.disabled = true;
@@ -3089,7 +3100,7 @@ body.d2max .d2tog{left:-17px;width:17px}
 .d2conf span{flex-basis:100%}
 .d2conf .d2cy{border:0;background:var(--acc,#6b2a63);color:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
 .d2conf .d2cn{border:1px solid var(--line);background:var(--surf);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer;color:inherit}
-.d2showrm{margin:10px 8px 4px;border:0;background:transparent;color:var(--mut);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;text-align:left}
+.d2showrm{margin:10px 8px 4px;border:0;background:transparent;color:var(--mut);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;text-align:left}.d2hidmorew{display:flex;align-items:center;justify-content:center;gap:14px;padding:18px 0 26px;color:var(--mut);font-size:12px}.d2hidmorew .d2hidmore{margin:0;padding:8px 18px;border:1px solid var(--line);border-radius:999px;background:var(--surf);color:var(--ink);text-decoration:none;font-size:12.5px}.d2hidmorew .d2hidmore:hover{border-color:var(--acc);color:var(--acc)}
 #d2toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:120;display:flex;gap:14px;align-items:center;padding:10px 16px;border-radius:12px;background:#2a2027;color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
 #d2toast button{border:0;background:transparent;color:#f3c6e9;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
 .d2ag{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%}
