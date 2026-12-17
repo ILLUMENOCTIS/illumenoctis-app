@@ -31,8 +31,11 @@
     if(typeof DB === 'undefined' || !DB){ setTimeout(listen, 800); return; }
     try{
       DB.collection('msex').onSnapshot(sn => {
-        for(const d of (sn.docs || [])){ let v = null; try{ v = typeof docOf === 'function' ? docOf(d) : d.data(); }catch(e){} if(v && v.k) MS.set(v.k, v.g === 'F' || v.g === 'M' ? v.g : '?'); }
-        redraw();
+        /* 1.2.343 (speed reports: this redraw was up to 2.2 s): the whole Directory was drawn again on every message from
+           this list, also when no model's sex had changed - now only when one did */
+        let ch = 0;
+        for(const d of (sn.docs || [])){ let v = null; try{ v = typeof docOf === 'function' ? docOf(d) : d.data(); }catch(e){} if(v && v.k){ const g = v.g === 'F' || v.g === 'M' ? v.g : '?'; if(MS.get(v.k) !== g){ MS.set(v.k, g); ch++; } } }
+        if(ch) redraw();
       }, () => {});
     }catch(e){}
   })();

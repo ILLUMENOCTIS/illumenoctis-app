@@ -28,11 +28,18 @@
   function cleanName(n){ const s = String(n || ''); const c = s.replace(LEAD, '').trim(); return c.length >= 2 ? c : s; }
   window.__illuCleanName = cleanName;
   /* the chosen names onto the Directory's own lists (AG boards), and the board's name back where a choice was cleared */
+  /* 1.2.343 (speed reports: this was up to 2.1 s on the office computers): every one of the ~27,700 board rows was worked
+     through again (her page address parsed, link words taken off) whenever anything in the Directory changed. A row is now
+     remembered once worked through - by its name, address and the chosen names at the time - and only worked through again
+     when one of those changes. Same names. */
+  const DONE = new WeakMap(); let NMV = 0;
   function apply(){
     if(typeof AG === 'undefined' || !Array.isArray(AG)) return 0;
     let n = 0;
     for(const a of AG) for(const b of (a.boards || [])) for(const m of (b.m || [])){
       if(!Array.isArray(m) || !m[1]) continue;
+      const sig0 = NMV + '\u0001' + m[0] + '\u0001' + m[1] + '\u0001' + (b.p || '');
+      if(DONE.get(m) === sig0) continue;
       const href = m[1].charAt(0) === '|' ? m[1].slice(1) : (b.p || '') + m[1];
       let k = ''; try{ k = normKey(href); }catch(e){ continue; }
       const want = NM.get(k);
@@ -43,6 +50,7 @@
       { const cn = cleanName(m[0]); if(cn !== m[0] && cn){ m[0] = cn; n++; } }
       /* 1.2.264 (user: "name not showing up" - Julia Svensson, Le troch): a board row read with no name gets one from her page address */
       if(!String(m[0] || '').trim()){ const sn = slugName(href); if(sn){ m[0] = sn; n++; } }
+      DONE.set(m, NMV + '\u0001' + m[0] + '\u0001' + m[1] + '\u0001' + (b.p || ''));
     }
     for(const k of [...ORIG.keys()]) if(!NM.has(k)) ORIG.delete(k);
     return n;
@@ -74,7 +82,7 @@
       DB.collection('mname').onSnapshot(sn => {
         const seen = new Map();
         for(const d of (sn.docs || [])){ let v = null; try{ v = typeof docOf === 'function' ? docOf(d) : d.data(); }catch(e){} if(v && v.k && v.n) seen.set(v.k, String(v.n).slice(0, 80)); }
-        NM.clear(); for(const [k, v] of seen) NM.set(k, v);
+        NM.clear(); for(const [k, v] of seen) NM.set(k, v); NMV++;
         redraw(true);
       }, () => {});
     }catch(e){}
@@ -85,7 +93,7 @@
     const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     const orig = ORIG.has(key) ? ORIG.get(key) : null;
     const clear = !n || (orig != null && n === orig);
-    if(clear) NM.delete(key); else NM.set(key, n);
+    if(clear) NM.delete(key); else NM.set(key, n); NMV++;
     try{
       if(clear) await DB.doc('mname/' + hsh(key)).delete();
       else await DB.doc('mname/' + hsh(key)).set({k: key, n, by: (typeof ME !== 'undefined' && ME) || '', at: new Date().toISOString()});

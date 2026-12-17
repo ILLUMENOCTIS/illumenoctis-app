@@ -7262,7 +7262,12 @@ const langObs = new MutationObserver(ms => {
   if(!langRoots.length) return;
   clearTimeout(langT);
   langT = setTimeout(() => { const rs = langRoots; langRoots = [];
-    for(const r of rs){ if(r.isConnected) try{ langWalk(r); }catch(e){} } }, 60);
+    /* 1.2.343 (speed reports: this was up to 330 ms on a slower computer): a part drawn inside another new part was walked
+       once for each - now each new part is walked once, and parts inside one already being walked are left to it */
+    const set = new Set(rs);
+    const inner = r => { for(let p = r.parentNode; p; p = p.parentNode) if(set.has(p)) return true; return false; };
+    const done = new Set();
+    for(const r of rs){ if(done.has(r)) continue; done.add(r); if(r.isConnected && !inner(r)) try{ langWalk(r); }catch(e){} } }, 60);
 });
 
 /* ================= every language =================

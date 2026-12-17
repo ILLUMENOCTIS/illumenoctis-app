@@ -1620,10 +1620,19 @@
   window.__illuCardMarks = k => { try{ return {fav: !!(k && myFav().has(k)), note: !!(k && notesOf(k).some(n => String(n.t || '').trim())), vote: k ? (window.__illuVoteState(k) || '') : ''}; }catch(e){ return {fav: false, note: false, vote: ''}; } };
   window.__illuVoteMine = k => { const s = stateOf(k); return s ? s.mine || '' : ''; };
   /* repaint every footer of one model in place */
+  /* 1.2.343 (speed reports: this redraw was the voting board's slowest job, worst 531 ms): repaintAll searched the whole page
+     again for every footer on it, and worked each footer out again even when the same one had just been made. Now the page is
+     searched once and each footer is worked out once per redraw. Same footers. */
   function repaint(k){
     let list = [];
     try{ list = document.querySelectorAll('.vmk[data-mk="' + CSS.escape(k) + '"]'); }catch(e){}
-    list.forEach(b => { const n = document.createElement('span'); n.innerHTML = foot(k, b.dataset.nm, b.dataset.meta, b.dataset.url); const nb = n.firstChild; if(!nb) return;
+    repaintEls(list);
+  }
+  function repaintEls(list){
+    const memo = new Map();
+    list.forEach(b => { const k = b.dataset.mk, mk = k + '\u0001' + b.dataset.nm + '\u0001' + b.dataset.meta + '\u0001' + b.dataset.url;
+      let h = memo.get(mk); if(h === undefined){ h = foot(k, b.dataset.nm, b.dataset.meta, b.dataset.url); memo.set(mk, h); }
+      const n = document.createElement('span'); n.innerHTML = h; const nb = n.firstChild; if(!nb) return;
       /* 1.2.223 (user, 17 Nov 2026: "there's a double approved going on"): a card footer whose result was already joined into
          one status pill (.ucst - "✓ Approved 4–0", see footJoin in illu-dir2.js) got the vote's own "✓ Approved 4–0" back when
          the footer was repainted. The pill keeps the result; an open vote shows its own buttons only, as when the card is drawn. */
@@ -1631,7 +1640,7 @@
       if(st){ if(nb.querySelector('.ivl')) st.remove(); else nb.querySelectorAll('.ivres, .ivsend').forEach(x => x.remove()); }
       if(nb.outerHTML !== b.outerHTML) b.replaceWith(nb); });
   }
-  function repaintAll(){ document.querySelectorAll('.vmk[data-mk]').forEach(b => repaint(b.dataset.mk)); }
+  function repaintAll(){ repaintEls(document.querySelectorAll('.vmk[data-mk]')); }
   /* clicks: in the capture phase, so a card or link underneath never sees them */
   function onClick(e){
     const box = e.target.closest && e.target.closest('.vmk[data-mk]'); if(!box) return;
@@ -1938,7 +1947,9 @@
   function startAt(k, st){ const o = st ? st.o : onVote(k); return o ? o.at || '' : ''; }
   const ageH = iso => { const t = Date.parse(iso); return isNaN(t) ? 0 : Math.max(0, (Date.now() - t) / 36e5); };
   const needK = (k, st) => !!st && needMe(st);
-  function dfmt(iso){ const d = new Date(iso); if(isNaN(d)) return ''; let ds = ''; try{ ds = d.toLocaleDateString(isKO() ? 'ko-KR' : 'en-GB', {day: 'numeric', month: 'short'}); }catch(e){ ds = iso.slice(5, 10); } return ds + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  /* 1.2.343: one date writer per language, made once (toLocaleDateString made a new one for every date) - same text */
+  const DFMT = {};
+  function dfmt(iso){ const d = new Date(iso); if(isNaN(d)) return ''; let ds = ''; try{ const lc = isKO() ? 'ko-KR' : 'en-GB'; ds = (DFMT[lc] || (DFMT[lc] = new Intl.DateTimeFormat(lc, {day: 'numeric', month: 'short'}))).format(d); }catch(e){ ds = iso.slice(5, 10); } return ds + ' · ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function clk(iso, short){ let s = Math.floor(ageH(iso) * 3600); const d = Math.floor(s / 86400); s -= d * 86400; const t = pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); return d ? (isKO() ? d + '일 ' : short ? d + 'd ' : d + (d === 1 ? ' day ' : ' days ')) + t : t; }
   function firstMark(k){
     const o = onVote(k); const p = o ? o.by : '';

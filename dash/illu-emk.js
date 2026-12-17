@@ -50,12 +50,26 @@
       if(el) el.remove();
       host.insertAdjacentHTML('beforeend', markHTML(i, small));
       el = host.querySelector(':scope > .emk'); el[KEYATTR] = want; el.__emkKey = k;
-      if(getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      NEWH.push(host);   /* 1.2.343: its position is checked with all the others at once (alignAll) */
     }
-    if(!small) align(host, el);
+    if(!small) ALQ.push([host, el]);
+  }
+  /* 1.2.343 (speed reports: this pass was up to 757 ms on the user's computer): each marker was measured and moved in turn, so
+     every measurement after a move made the browser work out the whole page's layout again - once per card. Now every
+     marker is measured first, then all are moved: the layout is worked out once per pass. Same places. */
+  let ALQ = [], NEWH = [];
+  function alignAll(){
+    const nh = NEWH; NEWH = [];
+    const stat = nh.map(h => { try{ return getComputedStyle(h).position === 'static'; }catch(e){ return false; } });
+    nh.forEach((h, n) => { if(stat[n]) h.style.position = 'relative'; });
+    const q = ALQ; ALQ = [];
+    const ps = q.map(([host, el]) => { try{ return el.isConnected ? align(host, el, true) : null; }catch(e){ return null; } });
+    q.forEach(([host, el], n) => { const p = ps[n]; if(!p) return;
+      if(p.left != null){ if(el.style.left !== p.left) el.style.left = p.left; if(el.style.maxWidth !== p.mw) el.style.maxWidth = p.mw; if(el.style.top !== p.top) el.style.top = p.top; }
+      else { if(el.style.top !== p.top) el.style.top = p.top; if(el.style.left){ el.style.left = ''; el.style.maxWidth = ''; } } });
   }
   /* where the marker sits on a card photo - worked out again on every pass, as the card's top row can change */
-  function align(host, el){
+  function align(host, el, measureOnly){
     /* 1.2.286 (user, 24 Nov 2026 - a Team Vote card whose vote is closed: "not aligned by the initial"): with the vote
        closed the top row is only the small date, so the marker sat on the date and the circle with the initial was
        lower down. Whenever the card has that circle, the marker now always sits right of it, on its middle line. */
@@ -65,6 +79,7 @@
       if(r.width && hr.width){
         const left = Math.round(r.right - hr.left + 6) + 'px', mw = 'calc(100% - ' + Math.round(r.right - hr.left + 14) + 'px)';
         const top = Math.round(r.top + r.height / 2 - hr.top - el.offsetHeight / 2) + 'px';
+        if(measureOnly) return {left, mw, top};
         if(el.style.left !== left) el.style.left = left;
         if(el.style.maxWidth !== mw) el.style.maxWidth = mw;
         if(el.style.top !== top) el.style.top = top;
@@ -79,6 +94,7 @@
       const r = ch.getBoundingClientRect(), hr = host.getBoundingClientRect();
       if(hr.width && r.width > hr.width * .7 && r.top - hr.top < 4 && r.height < 60) top = Math.max(top, r.height + 6);
     }
+    if(measureOnly) return {top: top + 'px'};
     if(el.style.top !== top + 'px') el.style.top = top + 'px';
     if(el.style.left){ el.style.left = ''; el.style.maxWidth = ''; }
   }
@@ -102,6 +118,7 @@
       if(ok){ place(u, ok, false, k); seen.add(u); }
     }
     for(const [host, small, k] of bookTargets()){ const i = R.of(k); if(i && !cancelled(k)){ place(host, i, small, k); seen.add(host); } }
+    alignAll();
     /* a card that no longer has an email on record (or was redrawn for another model) loses its marker */
     for(const el of document.querySelectorAll('.emk')){ if(!seen.has(el.parentElement)) el.remove(); }
   }

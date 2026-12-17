@@ -18,7 +18,15 @@
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const REC = new Map();   // id -> {k, st: 'keep'|'done', at, by, ...}
   const idOf = k => 'x' + String(k).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) + String(k).length.toString(36);
-  const VD = () => { try{ return window.__illuVoteData ? window.__illuVoteData() : null; }catch(e){ return null; } };
+  /* 1.2.343 (user, 17 Dec 2026: "go through the whole program ... make sure the program is optimal"; speed reports: this
+     check ran 254 times = 23 s on one computer, worst 728 ms): __illuVoteData() works out every vote's result again, and it
+     was asked once for every model - so one check worked out all ~200 results ~200 times. Now one check (PASS) asks once
+     and matches card names through one prepared list. Same answers. */
+  let PASS = null;
+  const VD0 = () => { try{ return window.__illuVoteData ? window.__illuVoteData() : null; }catch(e){ return null; } };
+  const VD = () => PASS ? PASS.V : VD0();
+  const inPass = fn => { if(PASS) return fn(); PASS = {V: VD0(), byNm: null}; try{ return fn(); }finally{ PASS = null; } };
+  const byName = () => { if(!PASS) return null; if(!PASS.byNm){ const m = new Map(); try{ for(const c of BOOK.values()) if(c && c.id && !c.del){ const n = nn(c.nm); if(!n) continue; let l = m.get(n); if(!l) m.set(n, l = []); l.push(c); } }catch(e){} PASS.byNm = m; } return PASS.byNm; };
   /* her booking card: by her page, or - when the card was made without it (e.g. "More information about Lihi Avraham") - by
      her name and agency (1.2.284: a card found only by name was missed on 24 Nov, so a model still in Processing counted as out) */
   const nn = s => String(s || '').normalize('NFC').toLowerCase().replace(/^more information about\s+/, '').replace(/\s+/g, ' ').trim();
@@ -28,7 +36,7 @@
     try{ const c = /^bid:/.test(k) ? BOOK.get(k.slice(4)) : (typeof bkForKey === 'function' ? bkForKey(k) : null); if(c) out.add(c); }catch(e){}
     try{
       const V = VD(), i = V && V.info ? V.info(k) : {}; const n = nn(i.nm), a = ag1(i.ag);
-      if(n) for(const c of BOOK.values()) if(c && c.id && !c.del && nn(c.nm) === n && (!a || ag1(c.ag) === a || nn(c.ag).includes(a))) out.add(c);
+      if(n){ const bn = byName(); for(const c of (bn ? (bn.get(n) || []) : BOOK.values())) if(c && c.id && !c.del && nn(c.nm) === n && (!a || ag1(c.ag) === a || nn(c.ag).includes(a))) out.add(c); }
     }catch(e){}
     return [...out];
   }
@@ -36,7 +44,8 @@
   const cardOf = k => { const l = cardsOf(k); return l.find(c => stOf(c) !== 'canc') || l[0] || null; };
   const stOf = c => { try{ return typeof bkStOf === 'function' ? bkStOf(c) : c.st; }catch(e){ return c && c.st; } };
   /* every model who is out, with why and since when */
-  function outList(){
+  function outList(){ return inPass(outList1); }
+  function outList1(){
     const V = VD(); if(!V) return [];
     const by = new Map();
     const add = (k, why, at) => { if(!k) return; let e = by.get(k); if(!e){ e = {k, why: [], at: ''}; by.set(k, e); } if(!e.why.includes(why)) e.why.push(why); if(at && String(at) > e.at) e.at = String(at); };
@@ -123,7 +132,8 @@
      folders/files in Dropbox should be deleted for those specific models"): when her vote ends Cancelled, her booking card that is
      still in Processing moves to Cancelled ("Cancelled in Team Vote 1–4"); from there the Dropbox countdown above runs. Done once
      for each vote result - a card moved back to Processing by hand afterwards stays there. */
-  function autoCancel(){
+  function autoCancel(){ return inPass(autoCancel1); }
+  function autoCancel1(){
     const V = VD(); if(!V || typeof BOOK === 'undefined' || !window.__illuBkMoveRaw) return 0;
     if(typeof SIGNED === 'function' && !SIGNED()) return 0;
     let n = 0;
