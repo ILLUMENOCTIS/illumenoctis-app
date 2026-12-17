@@ -309,6 +309,8 @@ function onNote(n) {
   lastEvt = Date.now(); STAT.events++;
   const pathv = n.path, coll = n.coll; if (!pathv) return;
   if (MINE.get(pathv) && MINE.get(pathv) === tsKey(n.at)) return;   // our own save coming back
+  /* 1.2.344: other parts of the program that follow a list the shim does not keep (the crawled boards: illu-crawlb-live.js) */
+  if (window.__illuNoteHooks) for (const f of window.__illuNoteHooks) { try { f(n); } catch (e) {} }
   if (n.del) { applyRow(coll, pathv, null, 'DELETE'); return; }
   if (watched(coll, pathv)) want(pathv);
   else if (COMPLETE.has(coll) || C.has(coll)) { if (!DIRTY.has(coll)) DIRTY.set(coll, new Set()); DIRTY.get(coll).add(pathv); }

@@ -184,6 +184,9 @@ async function directory() {
   return d;
 }
 const later = (a, b) => (!a ? b : !b ? a : (Date.parse(b) > Date.parse(a) ? b : a));
+/* 1.2.344: the time the crawled boards were brought up to date at this sign-in - the open program takes in every board changed
+   after it (illu-crawlb-live.js) */
+let DOCSYNC = null;
 async function keptDocs(colls) {
   const k = KC ? await KC.getMeta('gate.docs') : null;
   const fresh = k && k.sync && k.checked && Date.now() - k.checked < 25 * 86400e3 && colls.every(c => Array.isArray((k.rows || {})[c]));
@@ -209,6 +212,7 @@ async function keptDocs(colls) {
         for (const c of colls) k.rows[c] = [...k.rows[c].values()];
         k.sync = qnow && Date.parse(qnow) > Date.parse(sync) ? qnow : sync; k.checked = Date.now();
         if (KC) KC.setMeta('gate.docs', k);
+        DOCSYNC = k.sync;
         return k.rows;
       }
     } catch (e) {}
@@ -226,6 +230,7 @@ async function keptDocs(colls) {
     }
   }
   if (KC && mark) KC.setMeta('gate.docs', { sync: mark, checked: Date.now(), rows });
+  DOCSYNC = mark;
   return rows;
 }
 let entering = false;
@@ -243,6 +248,7 @@ async function enter(session) {
     const gone = new Set((DEL || []).map(d => String(d.id)));
     const ag = buildAG(ags, bds, mds, extra);
     for (const a of ag) if (gone.has(String(a.id))) a.removed = true;
+    try { if (KC) await KC.setMeta('gate.sync', DOCSYNC || ''); } catch (e) {}
     if (window.illu) {
       await window.illu.setDir({ ag, admin, me: session.user.id });
       await window.illu.setToken(session.access_token);
