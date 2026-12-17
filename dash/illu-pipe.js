@@ -101,7 +101,9 @@
     if(!pane || !main) return;
     let box = document.getElementById('bkpipe');
     if(!box){ box = document.createElement('div'); box.id = 'bkpipe'; main.parentNode.insertBefore(box, main); }
+    const wasOn = document.body.classList.contains('bkpipeon');
     document.body.classList.toggle('bkpipeon', S.on);
+    if(wasOn && !S.on){ try{ renderBook(); }catch(e){} }   /* 1.2.342: the older list is only built when it can be seen */
     const rows = rowsNow();
     const of = k => rows.filter(c => bkStOf(c) === k);
     const P = of('proc'), D = of('done'), C = of('canc');

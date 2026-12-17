@@ -10066,6 +10066,11 @@ function renderBookCards(){
       '<button type="button" class="bknew" id="bknew2">+ Create a New Card</button></div>';
     return;
   }
+  /* 1.2.342 (user, 17 Dec 2026: "I think there is an overlap of the older layout. I think this is causing some sort of lag"):
+     since 1.2.336 the Booking board (illu-pipe.js, #bkpipe) shows every card and this older list is hidden behind it - but
+     it was still built in full: ~306 parts per card, 49,475 parts for 160 bookings (85% of the whole page), redone on every
+     change. While the board is on, the old list keeps its rows and counts but no cards. */
+  const oldOff = window.__illuPipe ? !!window.__illuPipe.S.on : document.body.classList.contains('bkpipeon');
   pane.innerHTML = lead + bar + BKST.map(([k, label, v, why, none]) => {
     const mine = rows.filter(c => bkStOf(c) === k);
     const shut = BKSHUT.has(k);
@@ -10077,7 +10082,7 @@ function renderBookCards(){
       '<s>' + mine.length + (mine.length === 1 ? ' card' : ' cards') + '</s>' +
       '<b class="bkbcar" aria-hidden="true">' + (shut ? '\u25B8' : '\u25BE') +
       '</b></div>';
-    const body = mine.length
+    const body = oldOff ? '' : mine.length
       ? '<div class="bkbbody"><div class="bkgrid">' +
         mine.map((c, i) => bkCard(c, i, mine.length)).join('') + '</div></div>'
       : '<p class="bkbnone">' + none + '</p>';
