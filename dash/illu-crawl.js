@@ -270,23 +270,31 @@
   /* 1.2.345: one agency, one computer - the claim is written, read back after a moment, and kept only if it is still ours */
   async function claim(id){
     const r = await read('crawlrun/' + id);
-    if(r && r.by !== ME_ID && Date.now() - (+new Date(r.beat) || 0) < 300000) return false;
-    await save('crawlrun/' + id, {by: ME_ID, beat: new Date().toISOString()});
+    if(r && r.by !== ME_ID && Date.now() - (+new Date(r.beat) || 0) < 300000) return 'theirs';
+    /* written once, without the usual retries: a claim that lands late could cross another computer's */
+    try{ await DB.doc('crawlrun/' + id).set({by: ME_ID, beat: new Date().toISOString()}); }catch(e){ return 'error'; }
     await wait(1500 + Math.floor(Math.random() * 1500));
     const r2 = await read('crawlrun/' + id);
-    return !!(r2 && r2.by === ME_ID);
+    return !r2 ? 'error' : r2.by === ME_ID ? 'mine' : 'theirs';
   }
-  const L2 = (en, ko) => { try{ return (typeof LANG !== 'undefined' && LANG === 'ko') ? ko : en; }catch(e){ return en; } };
+  const L2 = (en, ko) => (typeof LANG !== 'undefined' && LANG === 'ko') ? ko : en;   // the same switch the Booking board uses
   async function run(listId){
     if(C.busy || !isOwner()) return;
     C.busy = true; C.t0 = Date.now();
-    let beat = 0;
+    let beat = 0, othersBusy = false, beatP = Promise.resolve();
     try{
       /* 1.2.345 (user, 23 Dec 2026: "둘다 관리자 하고 수집은 둘다 돌아가게 해줘"): every administrator's computer crawls the same
          list at the same time. The list is no longer held by one computer; each agency is claimed in crawlrun/<agency id>
          (renewed every minute), and an agency another computer claimed in the last 5 minutes is left to it. */
+      /* a computer still on an older version crawls a list alone (its lock has no "shared" mark): while it does, this one waits
+         as before. The lock written here is marked shared and is fresh from the first second, so an older version waits for
+         this one in the same way and the same agency is never read by an old and a new program at once. */
+      const l0 = await read('crawllock/' + listId);
+      if(l0 && l0.by !== ME_ID && !l0.shared && Date.now() - (+new Date(l0.beat) || 0) < 240000){ C.waiting = true; paint(); setTimeout(() => run(listId), 300000); return; }
       C.waiting = false;
-      beat = setInterval(() => save('crawllock/' + listId, {by: ME_ID, beat: new Date().toISOString(), shared: true}), 60000);
+      const beatNow = () => (beatP = save('crawllock/' + listId, {by: ME_ID, beat: new Date().toISOString(), shared: true}));
+      await beatNow();
+      beat = setInterval(beatNow, 60000);
       const q = await read('crawlq/' + listId);
       if(!q || !Array.isArray(q.ids)) return;
       C.list = listId; C.total = q.ids.length; C.done = 0; C.found = 0; C.read = 0;
@@ -317,30 +325,52 @@
       }
       paint();
       /* two lanes, never the same site on both */
+      const theirs = [], tries = new Map();   // 1.2.345: agencies another computer was reading when this one came to them
       const lane = async n => {
         while(left.length){
           const a = left.shift();
           /* done meanwhile by another computer (after a takeover): skip it */
           const s0 = await read('crawl/' + a.id); if(s0 && (s0.state === 'done' || (s0.state === 'failed' && (!(window.illuTransient && window.illuTransient(s0.error)) || (s0.tries || 0) >= 3)))){ C.done++; continue; }
           /* 1.2.345: taken by another administrator's computer in the last 5 minutes - left to it */
-          if(!(await claim(a.id))){ C.done++; C.other = (C.other || 0) + 1; paint(); continue; }
-          const hb = setInterval(() => save('crawlrun/' + a.id, {by: ME_ID, beat: new Date().toISOString(), name: a.name}), 60000);
+          const cl = await claim(a.id);
+          if(cl === 'theirs'){ C.done++; theirs.push(a.id); paint(); continue; }
+          /* the claim could not be written or read back (connection): the agency goes to the end of the list, three times at most */
+          if(cl === 'error'){ const t = (tries.get(a.id) || 0) + 1; tries.set(a.id, t); if(t < 3){ left.push(a); await wait(5000); } else { C.done++; paint(); } continue; }
+          /* the claim is renewed every minute; when the agency is finished, a renewal still on its way is waited for first, so
+             the "ended" note is always the last thing written */
+          let hbP = Promise.resolve(), ended = false;
+          const hb = setInterval(() => { if(!ended) hbP = save('crawlrun/' + a.id, {by: ME_ID, beat: new Date().toISOString(), name: a.name}); }, 60000);
           try{ await agency(a, n); }catch(e){ await save('crawl/' + a.id, {state: 'failed', name: a.name, error: 'stopped: ' + String(e && e.message || e).slice(0, 120), at: new Date().toISOString()}); }
-          finally{ clearInterval(hb); save('crawlrun/' + a.id, {by: ME_ID, beat: '1970-01-01T00:00:00Z', ended: new Date().toISOString(), name: a.name}); }
+          finally{ ended = true; clearInterval(hb); try{ await hbP; }catch(e){} await save('crawlrun/' + a.id, {by: ME_ID, beat: '1970-01-01T00:00:00Z', ended: new Date().toISOString(), name: a.name}); }
           C.done++; paint();
           try{ if(VIEW === 'dir') refresh(); }catch(e){}
         }
       };
       await Promise.all([lane(0), lane(1)]);
-      /* 1.2.345: the list is marked finished only when no other computer is still on one of its agencies */
+      /* 1.2.345: the list is marked finished only when no other computer is still on one of its agencies - the ones it was
+         reading when this computer came to them are looked at again every 20 s (6 minutes at most; a computer that stopped
+         is given up after 5) */
       let busyElse = 0;
-      for(const id of q.ids){ const r = await read('crawlrun/' + id); if(r && r.by !== ME_ID && Date.now() - (+new Date(r.beat) || 0) < 300000) busyElse++; }
+      for(let k = 0; k < 18; k++){
+        busyElse = 0;
+        for(const id of theirs){ const r = await read('crawlrun/' + id); if(r && r.by !== ME_ID && Date.now() - (+new Date(r.beat) || 0) < 300000) busyElse++; }
+        if(!busyElse) break;
+        C.last = L2(busyElse + (busyElse === 1 ? ' agency is' : ' agencies are') + ' still being read on another computer', busyElse + '곳은 다른 컴퓨터에서 수집 중'); paint();
+        await wait(20000);
+      }
+      othersBusy = busyElse > 0;
       if(!busyElse){
         const q2 = await read('crawlq/' + listId) || q;
         if(!q2.finished && String(q2.made || '') === String(q.made || '') && JSON.stringify(q2.ids) === JSON.stringify(q.ids))
           await save('crawlq/' + listId, Object.assign({}, q2, {finished: new Date().toISOString(), took: Math.round((Date.now() - C.t0) / 60000) + ' min'}));
-      } else C.last = L2(busyElse + ' agencies still being read on another computer', busyElse + '곳은 다른 컴퓨터에서 수집 중');
-    } finally { if(beat) clearInterval(beat); if(!C.waiting) save('crawllock/' + listId, {by: ME_ID, beat: '1970-01-01T00:00:00Z', released: new Date().toISOString()}); C.busy = false; paint(); }
+      }
+    } finally {
+      if(beat) clearInterval(beat);
+      try{ await beatP; }catch(e){}
+      /* 1.2.345: the list is let go only when no other computer is still reading one of its agencies */
+      if(!C.waiting && !othersBusy) save('crawllock/' + listId, {by: ME_ID, beat: '1970-01-01T00:00:00Z', released: new Date().toISOString(), shared: true});
+      C.busy = false; paint();
+    }
   }
   window.__illuCrawl.start = run;
   window.__illuCrawl.pause = on => { C.paused = on; LS.set('illu.crawl.pause', on ? '1' : ''); paint(); };

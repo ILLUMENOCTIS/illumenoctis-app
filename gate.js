@@ -170,7 +170,12 @@ async function directory() {
   try { const r = await sb.from('dir_version').select('v').eq('id', 1).maybeSingle(); if (!r.error && r.data) v = r.data.v; } catch (e) {}
   if (KC && v != null) {
     const kept = await KC.getMeta('dir');
-    if (kept && kept.v === v && Array.isArray(kept.mds) && kept.mds.length) return kept;
+    if (kept && kept.v === v && Array.isArray(kept.mds) && kept.mds.length) {
+      /* 1.2.345: who is an administrator is read at every sign-in (a handful of rows). The copy kept on this device is only
+         renewed when agencies, boards or models change, so a newly made administrator was not seen until then. */
+      try { const p = await readAll('people', 'id,is_admin'); if (Array.isArray(p) && p.length) kept.ppl = p; } catch (e) {}
+      return kept;
+    }
   }
   const [ags, bds, mds, ppl] = await Promise.all([
     // agency_type came later; a database without it still opens
