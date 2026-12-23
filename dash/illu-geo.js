@@ -54,7 +54,7 @@
   }
   async function run(){
     if(running || stop) return;
-    try{ if(!isAdmin()) return; }catch(e){ return; }
+    try{ if(!(typeof isPrimaryAdmin === 'function' ? isPrimaryAdmin() : isAdmin())) return; }catch(e){ return; }
     if(typeof DB === 'undefined' || !DB || !window.ATLAS_API || typeof ADDR === 'undefined' || !ADDR.size) return;
     running = true;
     try{
@@ -77,7 +77,7 @@
       let done = 0;
       for(const a of todo){
         if(stop) break;
-        try{ if(!isAdmin()) break; }catch(e){ break; }
+        try{ if(!(typeof isPrimaryAdmin === 'function' ? isPrimaryAdmin() : isAdmin())) break; }catch(e){ break; }
         const addr = (ADDR.get(a.domain) || '').trim();
         const r = await one(a, addr);
         if(r.error && /^geocoder (429|403|5)/.test(r.error)) break;          // told to slow down: stop for today

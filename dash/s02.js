@@ -215,7 +215,12 @@ const GONEID = new Map();            // deleted pid -> {n, c}
 /* The first ID ever made on this board - the owner's. It alone may delete, reset or
    merge somebody else's ID. */
 const ADMIN_PID = window.__ILLU_ADMIN || '';
-const isAdmin = () => !!ME && realPid(ME) === ADMIN_PID;
+/* 1.2.345 (user, 23 Dec 2026): more than one administrator (Paul and kang). isAdmin() = any of them (the rights and the crawler);
+   isPrimaryAdmin() = the first one, whose computer alone runs the background jobs that must not run twice (Dropbox clean-up,
+   location look-ups, board photo sweep) */
+const ADMIN_PIDS = new Set((window.__ILLU_ADMINS || []).concat(ADMIN_PID ? [ADMIN_PID] : []));
+const isAdmin = () => !!ME && ADMIN_PIDS.has(realPid(ME));
+const isPrimaryAdmin = () => !!ME && realPid(ME) === ADMIN_PID;
 const PEERMARKS = new Map();         // pid -> {e: Map, t: Map}
 const LEGACY = {e: new Map(), t: new Map()};
 const BLOGDOC = new Map();           // doc id -> {p, m, e:[]}

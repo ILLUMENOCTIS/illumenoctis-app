@@ -17,6 +17,7 @@ window.__illuSb = sb;
 const DIR = (window.illu && window.illu.dirSync) ? window.illu.dirSync() : (window.__ILLU_TESTDIR || null);
 window.__ILLU_AG = (DIR && DIR.ag) || [];
 window.__ILLU_ADMIN = (DIR && DIR.admin) || '';
+window.__ILLU_ADMINS = (DIR && Array.isArray(DIR.admins) && DIR.admins.length) ? DIR.admins : (window.__ILLU_ADMIN ? [window.__ILLU_ADMIN] : []);   // 1.2.345: every administrator
 const ME = (DIR && DIR.me) || '';
 try { if (ME) localStorage.setItem('illum.me', ME); } catch (e) {}
 

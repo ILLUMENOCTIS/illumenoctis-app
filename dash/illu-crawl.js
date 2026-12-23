@@ -267,20 +267,48 @@
     const l2 = await read('crawllock/' + listId);
     return !!(l2 && l2.by === ME_ID);
   }
+  /* 1.2.345: one agency, one computer - the claim is written, read back after a moment, and kept only if it is still ours */
+  async function claim(id){
+    const r = await read('crawlrun/' + id);
+    if(r && r.by !== ME_ID && Date.now() - (+new Date(r.beat) || 0) < 300000) return false;
+    await save('crawlrun/' + id, {by: ME_ID, beat: new Date().toISOString()});
+    await wait(1500 + Math.floor(Math.random() * 1500));
+    const r2 = await read('crawlrun/' + id);
+    return !!(r2 && r2.by === ME_ID);
+  }
+  const L2 = (en, ko) => { try{ return (typeof LANG !== 'undefined' && LANG === 'ko') ? ko : en; }catch(e){ return en; } };
   async function run(listId){
     if(C.busy || !isOwner()) return;
     C.busy = true; C.t0 = Date.now();
     let beat = 0;
     try{
-      if(!(await takeLock(listId))){ C.waiting = true; paint(); setTimeout(() => run(listId), 300000); return; }
+      /* 1.2.345 (user, 23 Dec 2026: "둘다 관리자 하고 수집은 둘다 돌아가게 해줘"): every administrator's computer crawls the same
+         list at the same time. The list is no longer held by one computer; each agency is claimed in crawlrun/<agency id>
+         (renewed every minute), and an agency another computer claimed in the last 5 minutes is left to it. */
       C.waiting = false;
-      beat = setInterval(() => save('crawllock/' + listId, {by: ME_ID, beat: new Date().toISOString()}), 60000);
+      beat = setInterval(() => save('crawllock/' + listId, {by: ME_ID, beat: new Date().toISOString(), shared: true}), 60000);
       const q = await read('crawlq/' + listId);
       if(!q || !Array.isArray(q.ids)) return;
       C.list = listId; C.total = q.ids.length; C.done = 0; C.found = 0; C.read = 0;
       if(measState === 'idle') await loadMeas();
       for(let n = 0; n < 40 && measState === 'loading'; n++) await wait(500);
       const byId = new Map(AG.map(a => [String(a.id), a]));
+      /* 1.2.345: agencies added to the Directory while the program was open (23 Dec 2026: 80 new agencies skipped in 0 min
+         because the list read at sign-in did not have them) are read from the database here */
+      try{
+        const miss = q.ids.map(String).filter(id => !byId.has(id));
+        const sb = window.__illuSb;
+        for(let i = 0; sb && i < miss.length; i += 100){
+          const r = await sb.from('agencies').select('id,name,domain,website,country,city,region').in('id', miss.slice(i, i + 100));
+          for(const x of ((r && r.data) || [])){
+            const cb = await read('crawlb/' + x.id);
+            const boards = (cb && Array.isArray(cb.boards) ? cb.boards : []).filter(b => b && b.u && Array.isArray(b.m)).map(b => {
+              const o = {d: String(b.d || ''), t: String(b.t || 'unlabelled'), g: String(b.g || '?'), p: '', u: String(b.u), m: b.m.filter(m => Array.isArray(m)).map(m => [String(m[0] || ''), String(m[1] || '')])};
+              if(b.x === 'talent' || b.x === 'model') o.x = b.x; return o; });
+            byId.set(String(x.id), {id: x.id, site: x.website || '', name: x.name, domain: x.domain || '', country: x.country || '', city: x.city || '', region: x.region || 'Unknown', boards, n: boards.reduce((t, b) => t + b.m.length, 0), tiers: [], sexes: []});
+          }
+        }
+      }catch(e){}
       const left = [];
       for(const id of q.ids){
         const s = await read('crawl/' + id);
@@ -294,13 +322,24 @@
           const a = left.shift();
           /* done meanwhile by another computer (after a takeover): skip it */
           const s0 = await read('crawl/' + a.id); if(s0 && (s0.state === 'done' || (s0.state === 'failed' && (!(window.illuTransient && window.illuTransient(s0.error)) || (s0.tries || 0) >= 3)))){ C.done++; continue; }
+          /* 1.2.345: taken by another administrator's computer in the last 5 minutes - left to it */
+          if(!(await claim(a.id))){ C.done++; C.other = (C.other || 0) + 1; paint(); continue; }
+          const hb = setInterval(() => save('crawlrun/' + a.id, {by: ME_ID, beat: new Date().toISOString(), name: a.name}), 60000);
           try{ await agency(a, n); }catch(e){ await save('crawl/' + a.id, {state: 'failed', name: a.name, error: 'stopped: ' + String(e && e.message || e).slice(0, 120), at: new Date().toISOString()}); }
+          finally{ clearInterval(hb); save('crawlrun/' + a.id, {by: ME_ID, beat: '1970-01-01T00:00:00Z', ended: new Date().toISOString(), name: a.name}); }
           C.done++; paint();
           try{ if(VIEW === 'dir') refresh(); }catch(e){}
         }
       };
       await Promise.all([lane(0), lane(1)]);
-      await save('crawlq/' + listId, Object.assign({}, q, {finished: new Date().toISOString(), took: Math.round((Date.now() - C.t0) / 60000) + ' min'}));
+      /* 1.2.345: the list is marked finished only when no other computer is still on one of its agencies */
+      let busyElse = 0;
+      for(const id of q.ids){ const r = await read('crawlrun/' + id); if(r && r.by !== ME_ID && Date.now() - (+new Date(r.beat) || 0) < 300000) busyElse++; }
+      if(!busyElse){
+        const q2 = await read('crawlq/' + listId) || q;
+        if(!q2.finished && String(q2.made || '') === String(q.made || '') && JSON.stringify(q2.ids) === JSON.stringify(q.ids))
+          await save('crawlq/' + listId, Object.assign({}, q2, {finished: new Date().toISOString(), took: Math.round((Date.now() - C.t0) / 60000) + ' min'}));
+      } else C.last = L2(busyElse + ' agencies still being read on another computer', busyElse + '곳은 다른 컴퓨터에서 수집 중');
     } finally { if(beat) clearInterval(beat); if(!C.waiting) save('crawllock/' + listId, {by: ME_ID, beat: '1970-01-01T00:00:00Z', released: new Date().toISOString()}); C.busy = false; paint(); }
   }
   window.__illuCrawl.start = run;

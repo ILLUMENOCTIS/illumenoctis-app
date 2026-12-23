@@ -261,7 +261,7 @@
 
   /* ---- board sweep: every board page read once a week, a picture for every model on it.
      Runs on the owner's computer, one board at a time, a few seconds apart. ---- */
-  const isOwner = () => { try{ return isAdmin(); }catch(e){ return false; } };
+  const isOwner = () => { try{ return typeof isPrimaryAdmin === 'function' ? isPrimaryAdmin() : isAdmin(); }catch(e){ return false; } };   // 1.2.345: the photo sweep stays on the first administrator's computer
   let sweeping = false, stopSweep = false;
   function boardList(){
     const out = [];

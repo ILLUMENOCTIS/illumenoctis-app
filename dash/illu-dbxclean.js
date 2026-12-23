@@ -98,7 +98,7 @@
   let BUSY = false;
   async function run(){
     if(BUSY || !(window.illu && window.illu.dbxErase) || window.illu.web) return;
-    try{ if(typeof isAdmin !== 'function' || !isAdmin()) return; }catch(e){ return; }
+    try{ if(typeof isPrimaryAdmin !== 'function' || !isPrimaryAdmin()) return; }catch(e){ return; }   // 1.2.345: the first administrator's computer only
     BUSY = true;
     try{
       for(const e of outList()){

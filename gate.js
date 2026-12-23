@@ -243,14 +243,16 @@ async function enter(session) {
     const { ags, bds, mds, ppl } = D;
     const CRB = K.crawlb || [], DEL = K.agdel || [];
     const extra = new Map((CRB || []).map(d => [String(d.id), d.data || {}]));
-    const admin = (ppl.find(p => p.is_admin) || {}).id || '';
+    /* 1.2.345: every administrator; 'admin' stays the first one (by id) */
+    const admins = ppl.filter(p => p.is_admin).map(p => p.id);
+    const admin = admins[0] || '';
     /* agencies removed from the Directory (docs agdel/<id>) come marked, so they can be put back */
     const gone = new Set((DEL || []).map(d => String(d.id)));
     const ag = buildAG(ags, bds, mds, extra);
     for (const a of ag) if (gone.has(String(a.id))) a.removed = true;
     try { if (KC) await KC.setMeta('gate.sync', DOCSYNC || ''); } catch (e) {}
     if (window.illu) {
-      await window.illu.setDir({ ag, admin, me: session.user.id });
+      await window.illu.setDir({ ag, admin, admins, me: session.user.id });
       await window.illu.setToken(session.access_token);
     }
     LS.set('illum.me', session.user.id);

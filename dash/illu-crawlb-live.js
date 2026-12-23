@@ -58,7 +58,7 @@
     /* the main process' copy (the program's other windows read it when they open) */
     clearTimeout(dirT);
     dirT = setTimeout(() => {
-      try { if (window.illu && window.illu.setDir && window.illu.dirSync) { const D = window.illu.dirSync() || {}; window.illu.setDir({ ag: AG, admin: D.admin || '', me: D.me || '' }); } } catch (e) {}
+      try { if (window.illu && window.illu.setDir && window.illu.dirSync) { const D = window.illu.dirSync() || {}; window.illu.setDir({ ag: AG, admin: D.admin || '', admins: D.admins || [], me: D.me || '' }); } } catch (e) {}
     }, 4000);
   }
   async function fetchMerge(paths) {
