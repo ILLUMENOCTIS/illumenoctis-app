@@ -447,7 +447,18 @@ function regionFor(country){
   const r = RGOF.get(c.toLowerCase()); if(r) return r;
   return WORLD.some(w => w.toLowerCase() === c.toLowerCase()) ? 'Africa' : 'Unknown';
 }
-const worldName = c => { const t = String(c || '').trim(); return WORLD.find(w => w.toLowerCase() === t.toLowerCase()) || t; };
+/* 1.2.346: a country typed the way people type it is the country - "UAE", "U.S.A.", "Korea" (ccOf, below), its Korean name
+   ("프랑스", "아랍에미리트") and the everyday Korean short forms ("한국", "남아공", "터키") - and not a place of its own with no
+   region. Anything the list has never heard of stays as typed. */
+const WORLDKO = {'한국': 'South Korea', '남한': 'South Korea', '코리아': 'South Korea', '남아공': 'South Africa', '터키': 'Turkey', '타이완': 'Taiwan', '타이': 'Thailand',
+  '오스트레일리아': 'Australia', '아랍에미리트연합': 'United Arab Emirates', '아랍에미리트연합국': 'United Arab Emirates', '유에이이': 'United Arab Emirates',
+  '체코공화국': 'Czechia', '푸에르토리코': 'Puerto Rico', '콩고민주공화국': 'Democratic Republic of the Congo', '미합중국': 'United States', '잉글랜드': 'United Kingdom'};
+const worldName = c => { const t = String(c || '').trim(); if(!t) return t;
+  const hit = WORLD.find(w => w.toLowerCase() === t.toLowerCase()); if(hit) return hit;
+  try{ const a = ccOf(t) || ccOf(t.replace(/\./g, '')); if(a) return a; }catch(e){}
+  try{ const q = t.replace(/\s+/g, ''); if(WORLDKO[q]) return WORLDKO[q];
+    const k = WORLD.find(w => KO[w] != null && String(KO[w]).replace(/\s+/g, '') === q); if(k) return k; }catch(e){}
+  return t; };
 function agLocApply(){
   const byDom = new Map();
   for(const a of AGALL){
@@ -509,6 +520,8 @@ document.addEventListener('keydown', e => { const t = e.target; if(t && t.classL
     for(const d of ((snap && snap.docs) ? snap.docs : [])){ const v = docOf(d); if(v && v.d && v.country) AGLOC.set(v.d, v); }
     agLocApply();
     try{ refresh(); }catch(e){}
+    /* 1.2.346: a model's open side panel shows the place too (Based in) - a place set on another computer reaches it */
+    try{ if(window.__illuVoteChanged) window.__illuVoteChanged(); }catch(e){}
   }, () => {}); }catch(e){}
 })();
 async function loadSiteStat(){

@@ -282,3 +282,7 @@
 })();
 /* Europe's four subregions (Directory tabs and bars, Atlas) */
 try{ Object.assign(KO, {"Northern Europe": "북유럽", "Western Europe": "서유럽", "Southern Europe": "남유럽", "Eastern Europe": "동유럽", "Northern": "북유럽", "Western": "서유럽", "Southern": "남유럽", "Eastern": "동유럽", "All": "전체", "Days": "일수", "From DD/MM/YYYY": "시작일 DD/MM/YYYY"}); }catch(e){}
+
+/* 1.2.346: the "Where is this agency?" box (Directory rows, agency header and - new - Based in on a model's side panel) */
+try{ Object.assign(KO, {"Where is this agency?": "이 에이전시는 어디에 있나요?", "+ Set country": "+ 국가 지정", "Agency place": "에이전시 위치",
+  "e.g. Denmark": "예: 덴마크", "e.g. Copenhagen": "예: 코펜하겐", "Change the country or city": "국가 또는 도시 변경", "Set this agency’s country": "이 에이전시의 국가 지정", "Puerto Rico": "푸에르토리코"}); }catch(e){}

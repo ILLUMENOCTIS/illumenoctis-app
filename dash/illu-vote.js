@@ -1025,13 +1025,40 @@
     if(ok) say(g === 'F' ? L('Saved as Female for everyone.', '모두에게 여성으로 저장했습니다.') : g === 'M' ? L('Saved as Male for everyone.', '모두에게 남성으로 저장했습니다.') : L('Saved as not stated.', '성별 미표기로 저장했습니다.'));
   };
   (function reg(){ if(window.__illuGenderPick) window.__illuGenderPick('pn', pnSexPick); else setTimeout(reg, 300); })();
+  /* 1.2.346: websites that many people share - a place is never kept under one of these */
+  const PNLOCSKIP = /(^|\.)(instagram\.com|facebook\.com|fb\.com|tiktok\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|threads\.net|vk\.com|t\.me|linktr\.ee|models\.com|google\.com|dropbox\.com|dropboxusercontent\.com|naver\.com|kakao\.com|wetransfer\.com|we\.tl)$|^(wixsite\.com|blogspot\.com|notion\.site|github\.io)$/i;
   function pnHead(k, a, c, fav){
     const {i, f} = a.facts || factsOf(k);
     const F = Object.assign({}, f, a.f || {});
     const sex = F.g || (c && c.sex) || '';
     const tier = (a.f && a.f.tier) || f.tier || i.t || '';
     const TL = {newfaces: L('New faces', '뉴 페이스'), development: L('Development', '디벨롭먼트'), main: L('Main', '메인'), direct: L('Direct', '다이렉트')};
-    const place = [a.city || i.city || divCity(a.div || i.div, a.ag || i.ag, a.country || i.country), a.country || i.country].filter(Boolean).join(', ');
+    /* 1.2.346 (user, 24 Dec 2026: "I'm unable to change the agency country based in from the side panel"): Based in opens the
+       Directory's "Where is this agency?" box (data-d2loc, illu-dir2.js) - "+ Set country" while nothing is known, the place
+       itself once it is. A place set there (agloc/<website>, shared) is what the panel shows from then on. The place is kept
+       per agency website: an agency in the Directory by its domain as written there, one that is not in the Directory by
+       the website her page is on. No website (or only Instagram and the like) = nothing to keep it under, so no box. */
+    let locDom = ''; try{
+      const lc = x => String(x || '').trim().toLowerCase().replace(/^www\./, '');
+      const d0 = agDomOf(a, a.ag || i.ag || '', a.href || i.href || '') || '';
+      const ALL = (typeof AGALL !== 'undefined' && AGALL && AGALL.length) ? AGALL : (AG || []);
+      const cand = d0 ? ALL.filter(x => lc(x.domain) === d0) : [];
+      if(cand.length){
+        /* several offices can share one website. A set place is laid over the Directory the way agLocApply (s02.js) does it:
+           on the only agency at that website, or on an office that has no country of its own. Hers is found by its name,
+           else by its place. An office with its own country keeps it - there Based in stays plain text, as before. */
+        const nm = lc(a.ag || i.ag || ''), co = a.country || i.country || '', ci = a.city || i.city || '';
+        const mine = cand.length === 1 ? cand[0] : (cand.find(x => lc(x.name) === nm) || cand.find(x => (x.country || '') === co && (x.city || '') === ci) || null);
+        if(mine){ const own = mine.__o ? mine.__o.country : mine.country;
+          if(!own || ALL.filter(x => x.domain === mine.domain).length === 1) locDom = mine.domain; }
+      } else { let h = ''; try{ h = new URL(a.href || i.href || '').hostname.toLowerCase().replace(/^www\./, ''); }catch(e){}
+        if(h && h.includes('.') && !PNLOCSKIP.test(h)) locDom = h; } }catch(e){}
+    let locSet = null; try{ locSet = locDom && typeof AGLOC !== 'undefined' ? (AGLOC.get(locDom) || null) : null; }catch(e){}
+    const locCo = (locSet && locSet.country) || a.country || i.country;
+    const place = [(locSet && locSet.city) || a.city || i.city || divCity(a.div || i.div, a.ag || i.ag, locCo), locCo].filter(Boolean).join(', ');
+    const placeH = locDom
+      ? '<button type="button" class="pnloc' + (place ? '' : ' pnlocset') + '" data-d2loc="' + H(locDom) + '" title="' + H(L('Set or change this agency’s country and city', '이 에이전시의 국가와 도시 지정 / 변경')) + '">' + (place ? H(place) : '+ ' + L('Set country', '국가 지정')) + '</button>'
+      : H(place);
     /* 1.2.193: the sex can be set or changed here (illu-sex.js) - "Female ✎", "Male ✎" or "Choose F / M ✎" */
     let sk = ''; try{ sk = mkeyOf(k, c); }catch(e){}
     const sexLab = sex === 'F' ? L('Female', '여성') : sex === 'M' ? L('Male', '남성') : '';
@@ -1072,7 +1099,7 @@
     const cells = (MO
       ? cell(L('Mother agency', '마더 에이전시'), agH + favH) + cell(MO.foundAg ? L('Also at', '함께 소속') : L('Mother agency', '마더 에이전시'), (MO.foundAg ? alsoV + ' ' : '') + momBtn)
       : cell(L('Agency', '에이전시'), agH + favH) + cell(L('Mother agency', '마더 에이전시'), momBtn)) +
-      cell(L('Based in', '지역'), H(place)) + cell(L('Gender', '성별'), sexH);
+      cell(L('Based in', '지역'), placeH) + cell(L('Gender', '성별'), sexH);
     return '<div class="pnhd pnhdF"><div class="pnhm"><h2' + ((n => n > 22 ? ' class="pnlong2"' : n > 13 ? ' class="pnlong"' : '')(String(nmTxt).replace(/<[^>]*>/g, '').length)) + '>' + (pg ? '<a class="pnnml" href="' + H(pg) + '" target="_blank" rel="noopener" title="' + H(__illuLH(k, 'Open her page on the agency’s site', '에이전시 사이트에서 모델 페이지 열기')) + '">' + nmTxt + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L5 11"/></svg></a>' : nmTxt) + (window.__illuNameEditHtml && sk && /^https?:/i.test(sk) ? window.__illuNameEditHtml(sk, a.nm || i.nm || '') : '') + '</h2>' +
       /* 1.2.274 (user: "there is enough space by Development to specify Johannesburg"): the board she was found on,
          by its city when the board names one, opening that board on the agency's site */
@@ -1405,6 +1432,15 @@
     mdelSet(mk, rec, d.pnhideyes != null).then(ok => { HIDEASK = ''; changed(); if(!ok) t.disabled = false; });
   }, true);
   document.addEventListener('focusout', e => { if(e.target && e.target.classList && e.target.classList.contains('igin') && e.target.closest('.mx')) setTimeout(() => { try{ changed(); }catch(err){} }, 400); }, true);
+  /* 1.2.346: the place box (illu-dir2.js) saves country then city through agLocSave (s02.js); the open panels are drawn
+     again when each has been kept, however long the save took */
+  (function hookLoc(n){
+    const f = window.agLocSave;
+    if(typeof f !== 'function'){ if(n < 40) setTimeout(() => hookLoc(n + 1), 250); return; }
+    if(f.__pn) return;
+    const w = async function(){ try{ return await f.apply(this, arguments); } finally { try{ changed(); }catch(e){} } };
+    w.__pn = true; window.agLocSave = w;
+  })(0);
   function modelPanel(k, about){
     if(!k) return '';
     const can = signedIn(), a = about || {}, nm = a.nm || info(k).nm || __illuLH(k, 'her', '모델');
@@ -3298,6 +3334,10 @@ html[data-theme="dim"] .ivdst.email,html[data-theme="dark"] .ivdst.email{backgro
 .pn2 .pnfv .pnagfav{width:24px;height:24px;flex:none;margin:0!important}
 .pn2 .pnfv .pnmomset{font-size:13px;font-weight:600;padding:0;margin:0;min-height:0}
 .pn2 .pnfv .pnfn{color:var(--faint,#B3ABB8)}
+.pn2 .pnfv .pnloc{flex:0 1 auto;min-width:0;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn2 .pnfv .pnloc:hover{color:var(--acc,#6B2A67)}
+.pn2 .pnfv .pnloc.pnlocset{border:1px dashed var(--acc,#5A2C57);background:var(--accbg,#F3ECF3);color:var(--acc,#5A2C57);font:600 12px var(--sans,Inter,system-ui,sans-serif);border-radius:999px;padding:2px 10px;text-decoration:none}
+.pn2 .pnfv .pnloc.pnlocset:hover{background:var(--acc,#5A2C57);color:#fff}
 .pn2 .pnfv .gmn{vertical-align:baseline}.pn2 .pnfv .gmv{font-size:13.5px;gap:4px;border-bottom:1px dashed var(--line2,#CDB8CC);padding-bottom:1px}
 .pn2 .pnmomwrap{margin:0 0 10px}
 .pn2 .pnth{width:64px;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--wash,#EDE3EE)}

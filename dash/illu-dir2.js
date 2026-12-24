@@ -646,7 +646,15 @@
        of Europe; a tab clicked while that search is typed narrows it, and a new search starts from All again */
     const subOn = D2.sub && (!term || D2.subTerm === term);
     if(subOn && euAll.size && subN.has(D2.sub)){ fin = out.filter(x => x.rg === D2.sub); eu.on = D2.sub; }
+    /* 1.2.346 (user, 24 Dec 2026: the country set from a model's side panel): a row is known by its place (id = agency | country),
+       so setting or changing the country of the agency that is open gave it a new id and closed it - and her card with it.
+       The same agency (by its website) stays chosen when it is still in the list under one row. */
+    const hadSel = D2.entries && D2.entries.get(D2.sel);
     D2.entries = new Map(fin.map(x => [x.id, x]));
+    if(hadSel && !D2.entries.has(D2.sel) && hadSel.net && hadSel.net.domain){
+      const same = fin.filter(x => x.net && x.net.domain === hadSel.net.domain);
+      if(same.length === 1) D2.sel = same[0].id;
+    }
     return {list: fin, byMeas, nets: new Set(fin.map(x => x.net)).size, eu};
   }
 
@@ -3789,12 +3797,16 @@ body.d2max #d2bar{margin-top:0}
       '<label><span>Country</span><input name="country" list="worldcc" autocomplete="off" placeholder="e.g. Denmark" value="' + E(v.country) + '"></label>' +
       '<label><span>City</span><input name="city" autocomplete="off" placeholder="e.g. Copenhagen" value="' + E(v.city) + '"></label>' +
       '<em class="d2locrg"></em><div class="d2locb2"><button type="button" class="d2locx">Cancel</button><button type="submit" class="d2locok">Save</button></div>';
+    /* 1.2.346: opened from a card's full view (Team Vote, Favorites, Booking - #illufv sits above this box), it goes above it */
+    try{ if(btn.closest('#illufv')) p.style.zIndex = '4500'; }catch(e){}
     document.body.appendChild(p);
     const r = btn.getBoundingClientRect(), W = 300;
     p.style.left = Math.max(8, Math.min(innerWidth - W - 8, r.left)) + 'px';
     p.style.top = Math.max(8, Math.min(innerHeight - 260, r.bottom + 6)) + 'px';
     const c = p.querySelector('[name=country]'), rg = p.querySelector('.d2locrg');
-    const paintRg = () => { try{ rg.textContent = c.value.trim() ? 'Region: ' + regionFor(worldName(c.value)) : ''; }catch(e){} };
+    /* 1.2.346: the region line follows the language (it is written as she types, after the page's Korean pass) */
+    const paintRg = () => { try{ const r = c.value.trim() ? regionFor(worldName(c.value)) : ''; const ko = typeof LANG !== 'undefined' && LANG === 'ko';
+      rg.textContent = !r ? '' : ko ? '지역: ' + ((typeof KO !== 'undefined' && KO[r]) || r) : 'Region: ' + r; }catch(e){} };
     c.addEventListener('input', paintRg); paintRg(); c.focus(); c.select();
     p.querySelector('.d2locx').addEventListener('click', close);
     p.addEventListener('submit', async e => {
