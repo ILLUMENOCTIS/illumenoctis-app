@@ -473,7 +473,9 @@
     else if(t.dataset.ivoffyes != null) takeOff(t.dataset.ivoffyes);
     else { ASK = ''; changed(); rerender(); }
   }, true);
-  function rerender(){ for(const p of PAGES.values()){ p.el.__h = ''; p.render(); } try{ window.__illuTodayRender && window.__illuTodayRender(); }catch(e){} }
+  /* 1.2.347: these presses (Take off, End vote, Keep it…) used to throw the page's memory away so that the whole board was
+     written again; the board now takes the change in place (see boardWrite), so it is only asked to draw itself at once */
+  function rerender(){ for(const p of PAGES.values()) p.render(); try{ window.__illuTodayRender && window.__illuTodayRender(); }catch(e){} }
   window.__illuVoteRerender = () => { try{ rerender(); }catch(e){} };
   function toggleFav(k, about){
     if(!signedIn()) return;
@@ -2209,10 +2211,131 @@
   window.__illuVotePage = id => { const s = PGS.get(id); return s ? s.n + 1 : 1; };
   const capDisc = p => disc(p, 'xs');
   const RAW = new Map();
+  /* 1.2.347 (user, 29 Dec 2026: "there is some sort of glitch when I vote Go or Pass"): one vote changes one card, but the
+     whole board was written again for it - every card on the page lost its photograph, its clock strip and its hover for a
+     moment and drew itself again (and the same on Take off / End vote / a vote coming in from someone else). A board that
+     is already on screen is now brought up to date in place:
+       - a card whose markup is the same as the last time it was made is not touched at all;
+       - in a card that did change, only the parts that changed are put in (the lamps, the status line, the buttons under
+         it) - her photograph stays where it is;
+       - cards are found again by their model, so one that moves, comes or goes does not disturb the others.
+     What was added to a card after it was made (the clock strip, a loaded photograph) is left alone. Whenever this cannot
+     be done safely - the page has other sections than before, a card has no key, anything unexpected - the board is written
+     again exactly as before. The same is used by Today (illu-shell.js). */
+  const bKind = n => n.tagName + '.' + ((n.getAttribute('class') || '').trim().split(/\s+/)[0] || '');
+  const bType = n => n.classList.contains('ivgrid') ? 'grid' : (n.querySelector('.ivgrid') ? 'wrap' : 'leaf');
+  const bSig = n => { let s = ''; for(const a of n.attributes) if(a.name !== 'class') s += a.name + '\u0001' + a.value + '\u0002'; return s; };
+  const bGen = p => [...p.children].filter(c => c.__g !== undefined);
+  const bText = n => { for(const c of n.childNodes) if(c.nodeType === 3 && c.nodeValue.trim()) return true; return false; };
+  /* what a grid's children are known by: a card by her model; what follows a card (her round box) by that card */
+  function bKeys(list){
+    let last = '', n = 0; const seen = new Map();
+    return list.map(c => {
+      if(c.classList.contains('ivcw')){
+        const m = c.querySelector('[data-mk]') || c.querySelector('[data-ivk]'); const k = m ? (m.getAttribute('data-mk') || m.getAttribute('data-ivk') || '') : '';
+        if(!k){ last = ''; return ''; }
+        /* the same model twice in one grid: the first with the first, the second with the second */
+        const t = (seen.get(k) || 0) + 1; seen.set(k, t); last = k + '\u0001' + t; n = 0; return 'c\u0001' + last;
+      }
+      return last ? 'x\u0001' + last + '\u0001' + bKind(c) + '\u0001' + (n++) : '';
+    });
+  }
+  /* right after a board is written: remember what every part was made from */
+  function bStamp(p){
+    for(const c of p.children){
+      const t = bType(c);
+      if(t === 'leaf'){ c.__g = c.outerHTML; continue; }
+      c.__g = t; c.__gc = c.getAttribute('class') || ''; c.__ga = bSig(c);
+      if(t === 'wrap') bStamp(c);
+      else { const kids = [...c.children], keys = bKeys(kids); kids.forEach((k, i) => { k.__g = k.outerHTML; k.__k = keys[i]; }); }
+    }
+  }
+  /* can the new page be laid over the one on screen? same sections in the same order, every card with its own key */
+  function bCan(live, nw){
+    const olds = bGen(live), news = [...nw.children];
+    if(olds.length !== news.length) return false;
+    for(let i = 0; i < news.length; i++){
+      const o = olds[i], n = news[i], t = bType(n);
+      if(o.tagName !== n.tagName) return false;
+      if(t === 'leaf'){ if(o.__g === 'grid' || o.__g === 'wrap') return false; continue; }
+      if(o.__g !== t || o.__ga !== bSig(n) || bText(n)) return false;
+      if(t === 'wrap'){ if(!bCan(o, n)) return false; }
+      else { const keys = bKeys([...n.children]); if(keys.some(k => !k) || new Set(keys).size !== keys.length) return false; n.__keys = keys; }
+    }
+    return true;
+  }
+  function bClass(live, was, now){
+    if(was === now) return;
+    const a = new Set(was.split(/\s+/).filter(Boolean)), b = new Set(now.split(/\s+/).filter(Boolean));
+    for(const t of a) if(!b.has(t)) live.classList.remove(t);
+    for(const t of b) if(!a.has(t)) live.classList.add(t);
+  }
+  function bSwap(live, nw){ if(live.outerHTML === nw.outerHTML) return live; live.replaceWith(nw); return nw; }
+  /* one part of a card: og = what it was made from last time, nw = what it is made from now. Gives back what stands there now. */
+  function bMorph(live, og, nw, d){
+    if(og.outerHTML === nw.outerHTML) return live;
+    if(d > 5 || live.tagName !== nw.tagName || og.tagName !== nw.tagName || !og.children.length || !nw.children.length || bText(og) || bText(nw)) return bSwap(live, nw);
+    /* the parts made last time, found again among what is there now (what was added since - her clock strip - is passed over) */
+    const a = [...og.children], b = [...nw.children], lk = [];
+    let p = live.firstElementChild;
+    for(const g of a){ const kd = bKind(g); while(p && bKind(p) !== kd) p = p.nextElementSibling; if(!p) return bSwap(live, nw); lk.push(p); p = p.nextElementSibling; }
+    /* its own attributes: only what changed between last time and now */
+    for(const at of [...nw.attributes]){ if(at.name !== 'class' && og.getAttribute(at.name) !== at.value) live.setAttribute(at.name, at.value); }
+    for(const at of [...og.attributes]){ if(at.name !== 'class' && !nw.hasAttribute(at.name)) live.removeAttribute(at.name); }
+    bClass(live, og.getAttribute('class') || '', nw.getAttribute('class') || '');
+    let i = 0, last = null;
+    for(; i < a.length && i < b.length && bKind(a[i]) === bKind(b[i]); i++) last = bMorph(lk[i], a[i], b[i], d + 1);
+    for(let j = i; j < a.length; j++) lk[j].remove();
+    for(let j = i; j < b.length; j++){ const x = b[j]; if(last) last.after(x); else live.insertBefore(x, live.firstChild); last = x; }
+    return live;
+  }
+  function bCard(live, nw, s){
+    let og = null;
+    try{ const t = document.createElement('template'); t.innerHTML = live.__g; og = t.content.firstElementChild; }catch(e){}
+    let out;
+    if(og) out = bMorph(live, og, nw, 0); else { live.replaceWith(nw); out = nw; }
+    out.__g = s; return out;
+  }
+  function bGrid(o, n){
+    const news = [...n.children], keys = n.__keys || bKeys(news), olds = bGen(o), map = new Map(), keep = new Set();
+    for(const c of olds) if(c.__k && !map.has(c.__k)) map.set(c.__k, c);
+    let cur = o.firstChild;
+    for(let i = 0; i < news.length; i++){
+      const nn = news[i], k = keys[i], s = nn.outerHTML;
+      let x = map.get(k);
+      if(x && !keep.has(x)){
+        if(x.__g !== s){ const was = x; x = bCard(was, nn, s); if(x !== was && cur === was) cur = x; }
+      }else{ x = nn; x.__g = s; }
+      x.__k = k; keep.add(x);
+      if(cur === x) cur = cur.nextSibling; else o.insertBefore(x, cur);
+    }
+    for(const c of olds) if(!keep.has(c) && c.parentNode === o) c.remove();
+  }
+  function bDo(live, nw){
+    const olds = bGen(live), news = [...nw.children];
+    for(let i = 0; i < news.length; i++){
+      const o = olds[i], n = news[i], t = bType(n);
+      if(t === 'leaf'){ const s = n.outerHTML; if(o.__g !== s){ n.__g = s; o.replaceWith(n); } continue; }
+      const nc = n.getAttribute('class') || ''; bClass(o, o.__gc, nc); o.__gc = nc;
+      if(t === 'wrap') bDo(o, n); else bGrid(o, n);
+    }
+  }
+  /* writes a board: in place when it can (true), from scratch when it cannot (false). el.__bw marks a page written by this. */
+  function boardWrite(el, h){
+    let done = false;
+    if(el.__bw && el.firstElementChild){
+      try{ const t = document.createElement('template'); t.innerHTML = h; if(bCan(el, t.content)){ bDo(el, t.content); done = true; } }
+      catch(e){ done = false; try{ console.error('board in place', e); }catch(x){} }
+    }
+    if(!done){ el.innerHTML = h; try{ bStamp(el); el.__bw = true; }catch(e){ el.__bw = false; } }
+    return done;
+  }
+  window.__illuBoardWrite = boardWrite;
   function add(id, label, render, count, title){
     RAW.set(id, {label, render, count});
     const el = pageEl(id);
-    const p = {el, render: () => { if(el.hidden) return; const h = render(); if(el.__h !== h){ el.__h = h; el.innerHTML = h; paginate(el, id); } tick(); }, count};
+    const p = {el, render: () => { if(el.hidden) return; const h = render(); if(el.__h !== h){ if(!el.__h) el.__bw = false;   /* a page being opened (or the language changed) is written from scratch, as before */
+      el.__h = h; boardWrite(el, h); paginate(el, id); } tick(); }, count};
     PAGES.set(id, p);
     function mount(){
       const ref = document.getElementById('pane-arr');

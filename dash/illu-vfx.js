@@ -51,7 +51,20 @@
       copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); copy.removeAttribute('id');
       copy.style.cssText = 'position:absolute;inset:0;margin:0;width:100%;height:100%;pointer-events:none';
       fx.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;--c:' + col + ';--r:' + rad;
-      fx.appendChild(copy);
+      /* 1.2.347 (user, 29 Dec 2026: "there is some sort of glitch when I vote Go or Pass"): the copy stood alone on the page,
+         outside the board, so the board's own style rules did not reach it - on the voting boards her name jumped up and a
+         size line appeared on the photo for as long as the stamp showed, then both fell back. The copy is now held inside
+         the same rows of classes as the card itself (boxes that take no room), so it is drawn exactly like the card. */
+      let host = fx;
+      try{
+        const chain = [];
+        for(let p = card.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) chain.push(p);
+        for(const p of chain.reverse()){
+          const w = document.createElement('div'); const cl = p.getAttribute('class'); if(cl) w.setAttribute('class', cl);
+          w.style.setProperty('display', 'contents', 'important'); host.appendChild(w); host = w;
+        }
+      }catch(e){ host = fx; }
+      host.appendChild(copy);
       fx.insertAdjacentHTML('beforeend', '<span class="vfxring"></span><span class="vfxst" style="left:' + (pr.left - r.left + pr.width / 2) + 'px;top:' + (pr.top - r.top + pr.height / 2) + 'px">' + (v === 'r' ? '✕' : '✓') + '</span>');
       document.body.appendChild(fx);
       requestAnimationFrame(() => fx.classList.add('play'));

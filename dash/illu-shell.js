@@ -514,7 +514,12 @@
       sidePanel(list) +
       '</div>';
     /* the clocks are a live element: lift them out before the page is redrawn, or they go with it */
-    if(pane.__h !== h){ pane.__h = h; const sc = [...pane.querySelectorAll('.shscr')].map(e => e.scrollTop); putClocksBack(); pane.innerHTML = h; pane.querySelectorAll('.shscr').forEach((e, i) => { if(sc[i]) e.scrollTop = sc[i]; }); }
+    if(pane.__h !== h){ pane.__h = h; const sc = [...pane.querySelectorAll('.shscr')].map(e => e.scrollTop); putClocksBack();
+      /* 1.2.347 (user, 29 Dec 2026: "there is some sort of glitch when I vote Go or Pass"): Today was written again whole for every
+         vote, so every card on it blinked. It is now brought up to date in place - only the card that changed (illu-vote.js boardWrite;
+         it writes the page from scratch itself when that cannot be done). */
+      if(window.__illuBoardWrite) window.__illuBoardWrite(pane, h); else pane.innerHTML = h;
+      pane.querySelectorAll('.shscr').forEach((e, i) => { if(sc[i]) e.scrollTop = sc[i]; }); }
     takeClocks(pane.querySelector('#shclk'));
     { const ab = document.getElementById('abck'); if(ab){ if(ab.__t0 == null) ab.__t0 = ab.title; ab.classList.toggle('shwoff', !(W.clk || W.map)); ab.title = W.clk || W.map ? L('Hide the clocks and the map', '시계와 지도 숨기기') : L('Show the clocks and the map', '시계와 지도 보이기'); } }
     /* a photo that does not open shows the initial instead of a broken picture */
