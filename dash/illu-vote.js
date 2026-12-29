@@ -969,6 +969,16 @@
     MOMC = out; MOMCV = v; return out;
   };
   const MOMED = new Set();
+  /* 1.2.348 (user, 29 Dec 2026: "I'm unable to change the Mother Agency on the side panel"): pressing + Set / Change opened the
+     choices in a box under the grid and left the Mother agency cell itself as a bare "–" with nothing to press. The box also
+     stayed open after the full view was closed without choosing, so every later visit to that model showed only "–".
+     Now the cell always says what is going on ("Choose below" + Cancel while the box is open), only one box is open at a
+     time, and closing the full view closes the box. */
+  (function momWatch(n){
+    const fv = document.getElementById('illufv');
+    if(!fv){ if(n < 60) setTimeout(() => momWatch(n + 1), 500); return; }
+    new MutationObserver(() => { if(fv.hidden && MOMED.size){ MOMED.clear(); try{ changed(); }catch(e){} } }).observe(fv, {attributes: true, attributeFilter: ['hidden']});
+  })(0);
   function setMom(k, ag, dom){
     if(!signedIn()) return;
     const h = hash(k), prev = MOM.get(h) || null;
@@ -997,7 +1007,7 @@
     e.preventDefault(); e.stopPropagation();
     const box = t.closest('.mx'), k = box.dataset.mxk; if(!k) return;
     const ab = (() => { try{ return JSON.parse(box.dataset.mxab || '{}'); }catch(err){ return {}; } })();
-    if(t.dataset.momed != null){ if(MOMED.has(k)) MOMED.delete(k); else MOMED.add(k); changed(); return; }
+    if(t.dataset.momed != null){ if(MOMED.has(k)) MOMED.delete(k); else { MOMED.clear(); MOMED.add(k); } changed(); return; }   /* 1.2.348: one box open at a time */
     if(t.dataset.momthis != null){ const i = info(k); const ag = ab.ag || i.ag || ''; let dom = ''; try{ const hit = AG.find(x => lc(x.name) === lc(ag)); dom = hit ? hit.domain || '' : ''; }catch(err){} MOMED.delete(k); setMom(k, ag, dom); return; }
     if(t.dataset.momsave != null){ const v = (box.querySelector('[data-mxin="mom-ag"]') || {}).value || ''; if(!v.trim()) return; let dom = ''; try{ const hit = AG.find(x => lc(x.name) === lc(v)); dom = hit ? hit.domain || '' : ''; }catch(err){} MOMED.delete(k); setMom(k, v.trim(), dom); return; }
     if(t.dataset.momclr != null){ MOMED.delete(k); let src = k; try{ const m = momFor(k, ab.ag || info(k).ag || ''); if(m && m.k) src = m.k; }catch(err){} setMom(src, '', ''); }
@@ -1095,7 +1105,7 @@
        photo box is gone (her large photo is right beside the panel). */
     const favH = MO ? agFavBtn(Object.assign({}, a, MO.dom ? {agRef: MO.dom} : {}), MO.ag, '') : agFavBtn(a, ag, href);
     const mb = momBox(k, a), editing = MOMED.has(k);
-    const momBtn = editing ? '' : mb.replace(/>(Set mother agency|마더 에이전시 지정)</, '>+ ' + L('Set', '지정') + '<').replace(/>(Change mother agency|마더 에이전시 변경)</, '>' + L('Change', '변경') + '<');
+    const momBtn = editing ? '<span class="pnmomnow">' + L('Choose below', '아래에서 선택') + ' ↓</span> <button type="button" class="pnlk" data-momed>' + L('Cancel', '취소') + '</button>' : mb.replace(/>(Set mother agency|마더 에이전시 지정)</, '>+ ' + L('Set', '지정') + '<').replace(/>(Change mother agency|마더 에이전시 변경)</, '>' + L('Change', '변경') + '<');
     const tierL = TL[tier] || (tier && tier !== 'unlabelled' ? tier : '');
     const cell = (lab, v) => '<div class="pnfc"><small>' + lab + '</small><div class="pnfv">' + (v || '<span class="pnfn">–</span>') + '</div></div>';
     const cells = (MO
@@ -3463,6 +3473,7 @@ html[data-theme="dim"] .ivdst.email,html[data-theme="dark"] .ivdst.email{backgro
 .pn2 .pnfv .pnloc.pnlocset:hover{background:var(--acc,#5A2C57);color:#fff}
 .pn2 .pnfv .gmn{vertical-align:baseline}.pn2 .pnfv .gmv{font-size:13.5px;gap:4px;border-bottom:1px dashed var(--line2,#CDB8CC);padding-bottom:1px}
 .pn2 .pnmomwrap{margin:0 0 10px}
+.pn2 .pnmomnow{color:var(--acc,#5A2C57);font-weight:600;font-size:12.5px}
 .pn2 .pnth{width:64px;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--wash,#EDE3EE)}
 .pn2 .pnth .litpic,.pn2 .pnth img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .pn2 .pnth button,.pn2 .pnth .picx,.pn2 .pnth .piccp{display:none!important}
