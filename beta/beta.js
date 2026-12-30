@@ -30,8 +30,8 @@
   const PLACES = [
     { id: 'home', en: 'Home', ko: '홈', ic: 'home', pages: [] },
     { id: 'disc', en: 'Discover', ko: '찾기', ic: 'disc', pages: [['dir', 'Directory', '디렉터리'], ['atl', 'Map', '지도'], ['cmpb', 'Compare boards', '보드 비교'], ['ig', 'Instagram', '인스타그램'], ['favag', 'Favorite agencies', '즐겨찾는 에이전시']] },
-    { id: 'pipe', en: 'Pipeline', ko: '파이프라인', ic: 'pipe', pages: [['fav', 'Shortlist', '즐겨찾기'], ['team', 'Team vote', '팀 투표'], ['bk', 'Booking', '부킹'], ['stay', 'On stay', '체류 중']] },
-    { id: 'cal', en: 'Calendar', ko: '캘린더', ic: 'cal', pages: [['arr', 'Calendar', '캘린더']] },
+    { id: 'pipe', en: 'Pipeline', ko: '파이프라인', ic: 'pipe', pages: [['b:pipe', 'Board (new)', '보드 (새 화면)'], ['fav', 'Shortlist', '즐겨찾기'], ['team', 'Team vote', '팀 투표'], ['bk', 'Booking', '부킹'], ['stay', 'On stay', '체류 중']] },
+    { id: 'cal', en: 'Calendar', ko: '캘린더', ic: 'cal', pages: [['b:cal', 'Stays (new)', '체류 (새 화면)'], ['arr', 'Classic calendar', '기존 캘린더']] },
     { id: 'comp', en: 'Comp cards', ko: '컴카드', ic: 'comp', pages: [['cmp', 'Comp cards', '컴카드']] }
   ];
   const HEALTH = { id: 'health', en: 'Crawl health', ko: '크롤 상태', ic: 'crawl', pages: [['bld', 'Blind spots', '크롤 불가'], ['404', 'Left their board', '보드에서 내려감'], ['bkl', 'Backlog', '백로그']] };
@@ -73,8 +73,9 @@
     const p = ALL.find(x => x.id === id) || PLACES[0];
     cur = p.id; curPage = page || (p.pages[0] ? p.pages[0][0] : '');
     try { localStorage.setItem('beta.place', JSON.stringify({ p: cur, g: curPage })); } catch (e) {}
-    document.body.classList.toggle('bonhome', cur === 'home');
-    if (cur === 'home') { home.hidden = false; drawHome(); } else { home.hidden = true; go(curPage); }
+    const own = cur === 'home' || /^b:/.test(curPage);
+    document.body.classList.toggle('bonhome', own);
+    if (own) { home.hidden = false; draw(); } else { home.hidden = true; go(curPage); }
     drawSide(); drawTop(); drawTabs(); window.scrollTo(0, 0);
   }
   side.addEventListener('click', e => { const a = e.target.closest('[data-bp]'); if (!a) return; e.preventDefault(); show(a.dataset.bp); });
@@ -126,7 +127,7 @@
       kpi('', L('In Korea now', '현재 한국 체류'), on.length, leaves[0] ? L(leaves[0].c.nm + ' leaves first · ' + fmt(leaves[0].s.end), leaves[0].c.nm + ' 먼저 출국 · ' + fmt(leaves[0].s.end)) : '', 'stay') +
       kpi('', L('Arriving in 30 days', '30일 내 입국'), up30.length, up30[0] ? up30[0].c.nm + ' · ' + fmt(up30[0].s.a) : '', 'arr') + '</div>' +
       '<div class="bcols"><section class="bbox"><div class="bhd"><h2>' + H(L('Your queue', '내 할 일')) + '</h2><small>' + H(L((V.length + C.length) + ' things', (V.length + C.length) + '건')) + '</small></div>' +
-      (V.length + C.length ? V.map(voteRow).join('') + C.map(cardRow).join('') : '<p class="bempty">' + H(L('Nothing waits for you right now.', '지금 기다리는 일이 없습니다.')) + '</p>') + '</section>' +
+      (V.length + C.length ? V.slice(0, 6).map(voteRow).join('') + C.slice(0, 8).map(cardRow).join('') + (V.length > 6 || C.length > 8 ? '<a href="#" class="bmore" data-bto="b:pipe">' + H(L('See all ' + (V.length + C.length) + ' in Pipeline', '파이프라인에서 ' + (V.length + C.length) + '건 모두 보기')) + '</a>' : '') : '<p class="bempty">' + H(L('Nothing waits for you right now.', '지금 기다리는 일이 없습니다.')) + '</p>') + '</section>' +
       '<section class="bbox"><div class="bhd"><h2>' + H(L('Coming up', '다가오는 일정')) + '</h2><a href="#" data-bto="arr">' + H(L('Calendar', '캘린더')) + '</a></div>' +
       (events.length ? events.slice(0, 8).map(ev => { const d = new Date(ev.at); return '<div class="bev"><span><small>' + H(d.toLocaleDateString(isKO() ? 'ko-KR' : 'en-GB', { weekday: 'short', timeZone: 'UTC' })) + '</small>' + d.getUTCDate() + '</span><div><b>' + H(ev.txt) + '</b><small>' + H(fmt(ev.at) + (ev.sub ? ' · ' + ev.sub : '')) + '</small></div></div>'; }).join('') : '<p class="bempty">' + H(L('No arrivals or departures in the next 45 days.', '45일 안에 입·출국이 없습니다.')) + '</p>') +
       '</section></div>';
@@ -134,9 +135,63 @@
   home.addEventListener('click', e => {
     const t = e.target.closest('[data-bto]'); if (t) { e.preventDefault(); const to = t.dataset.bto; const p = ALL.find(x => x.pages.some(g => g[0] === to)); show(p ? p.id : 'home', to); return; }
     if (e.target.closest('[data-bvote]')) { flash(L('Voting is off in the read-only beta. Vote in the current program.', '읽기 전용 베타에서는 투표할 수 없습니다. 현재 프로그램에서 투표하세요.')); return; }
-    const c = e.target.closest('[data-bcard]'); if (c) { show('pipe', 'bk'); try { window.__illuBkOpen && window.__illuBkOpen(c.dataset.bcard); } catch (er) {} }
+    const c = e.target.closest('[data-bcard]'); if (c) { try { window.__illuOpenBkCard(c.dataset.bcard); } catch (er) {} }
   });
 
+
+  /* ---------- stage 2: the Pipeline board and the Stays view ---------- */
+  function draw() { if (cur === 'home') drawHome(); else if (curPage === 'b:pipe') drawPipe(); else if (curPage === 'b:cal') drawCal(); }
+  const photoK = (k, nm, ag) => { try { return bkPhoto({ k, nm, ag }) || ''; } catch (e) { return ''; } };
+  const photoC = c => { try { return window.__illuBkPic(c, 200) || ''; } catch (e) { return ''; } };
+  const pic = (u, seed, nm) => u ? '<img class="bpic" loading="lazy" alt="" src="' + H(u) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'bpic\',textContent:\'' + H(ini(nm)).replace(/'/g, '') + '\'}))">' : '<span class="bpic" style="background:' + tint(seed) + '">' + H(ini(nm)) + '</span>';
+  const MAXC = 40;
+  function drawPipe() {
+    const d = (() => { try { return window.__illuVoteData(); } catch (e) { return null; } })();
+    const m = me();
+    const favs = (() => { try { return window.__illuFavsOf(m).sort((a, b) => String(b.at).localeCompare(String(a.at))); } catch (e) { return []; } })();
+    const states = d ? d.states.filter(st => st && st.open) : [];
+    const appr = d ? d.states.filter(st => st && !st.open && st.res === 'appr').length : 0, cxl = d ? d.states.filter(st => st && !st.open && st.res === 'cxl').length : 0;
+    states.sort((a, b) => (b.voters.includes(m) && !b.mine) - (a.voters.includes(m) && !a.mine) || String(a.at || '').localeCompare(String(b.at || '')));
+    const cards = book().filter(c => c.st === 'proc' && !c.del).map(c => ({ c, i: stageOf(c) }));
+    const per = STG.map((g, j) => cards.filter(x => x.i === j).length);
+    cards.sort((a, b) => b.i - a.i || String(b.c.at || '').localeCompare(String(a.c.at || '')));
+    const ST = stays().sort((a, b) => (a.s.up - b.s.up) || ((a.s.left == null ? 1e9 : a.s.left) - (b.s.left == null ? 1e9 : b.s.left)) || (a.s.a - b.s.a));
+    const more = (n, to) => n > MAXC ? '<a href="#" class="bmore" data-bto="' + to + '">' + H(L('+ ' + (n - MAXC) + ' more', '+ ' + (n - MAXC) + '개 더')) + '</a>' : '';
+    const fill = f => { if (!f.nm || !f.ag) { try { const i = d ? d.info(f.k) : window.__illuKInfo(f.k); f.nm = f.nm || (i && i.nm) || ''; f.ag = f.ag || (i && i.ag) || ''; } catch (e) {} } return f; };
+    const favCard = f => (fill(f), '<button type="button" class="bcard" data-bk="' + H(f.k) + '">' + pic(photoK(f.k, f.nm, f.ag), f.k, f.nm) + '<span><b>' + H(f.nm || '?') + '</b><small>' + H(f.ag || '') + '</small></span></button>');
+    const voteCard = st => { const i = d.info(st.k) || {}, need = st.voters.includes(m) && !st.mine;
+      return '<button type="button" class="bcard' + (need ? ' need' : '') + '" data-bk="' + H(st.k) + '">' + pic(photoK(st.k, i.nm, i.ag), st.k, i.nm) + '<span><b>' + H(i.nm || '?') + '</b><small>' + H(i.ag || '') + '</small><em>' + H((st.hist && st.hist.length ? L('Tie-breaker · ', '타이브레이커 · ') : '') + st.n + '/' + st.of + L(' voted', ' 투표') + (need ? L(' · needs your vote', ' · 내 투표 필요') : st.mine ? L(' · you voted', ' · 투표함') : '')) + '</em></span></button>'; };
+    const bkCard = x => '<button type="button" class="bcard" data-bc="' + H(x.c.id) + '">' + pic(photoC(x.c), x.c.id, x.c.nm) + '<span><b>' + H(x.c.nm || '?') + '</b><small>' + H(x.c.ag || '') + '</small><i class="bbar">' + STG.map((g, j) => '<i class="' + (j < x.i ? 'g' : j === x.i ? 'y' : '') + '"></i>').join('') + '</i><em>' + H(x.i < STG.length ? (x.i + 1) + ' · ' + L(STG[x.i][1], STG[x.i][2]) : L('All steps done · press Completed', '모든 단계 완료')) + (x.c.by ? ' · ' + H(pname(x.c.by)) : '') + '</em></span></button>';
+    const stayCard = x => '<button type="button" class="bcard' + (x.s.up ? ' up' : '') + '" data-bc="' + H(x.c.id) + '">' + pic(photoC(x.c), x.c.id, x.c.nm) + '<span><b>' + H(x.c.nm || '?') + '</b><small>' + H(x.c.ag || '') + '</small>' +
+      (x.s.up ? '<em class="blue">' + H(L('Arrives ' + fmt(x.s.a) + ' · in ' + Math.round((x.s.a - Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / DAY) + ' days', fmt(x.s.a) + ' 입국')) + '</em>'
+        : '<i class="bprog"><i style="width:' + Math.max(3, Math.min(100, x.s.d ? Math.round(x.s.done / x.s.d * 100) : 0)) + '%;' + (x.s.left != null && x.s.left <= 7 ? 'background:#B83A3A' : '') + '"></i></i><em' + (x.s.left != null && x.s.left <= 7 ? ' class="red"' : '') + '>' + H(x.s.left == null ? L('Departure not set', '출국일 미정') : L(x.s.left + ' days left · day ' + x.s.done + ' of ' + x.s.d, x.s.left + '일 남음 · ' + x.s.d + '일 중 ' + x.s.done + '일째')) + '</em>') + '</span></button>';
+    const col = (cls, title, n, extra, body) => '<section class="bcol ' + cls + '"><div class="bcolh"><h2>' + H(title) + '</h2><span>' + n + '</span>' + (extra || '') + '</div><div class="bcolb">' + body + '</div></section>';
+    home.innerHTML = '<div class="bpipe">' +
+      col('', L('Shortlist', '즐겨찾기'), favs.length, '<small>' + H(L('yours only', '나만 보임')) + '</small>', favs.slice(0, MAXC).map(favCard).join('') + more(favs.length, 'fav') || '<p class="bempty">—</p>') +
+      col('vote', L('Team vote', '팀 투표'), states.length, '<small><a href="#" data-bto="team">' + H(L('Approved ' + appr + ' · Cancelled ' + cxl, '승인 ' + appr + ' · 취소 ' + cxl)) + '</a></small>', states.slice(0, MAXC).map(voteCard).join('') + more(states.length, 'team') || '<p class="bempty">—</p>') +
+      col('', L('Booking', '부킹'), cards.length, '', '<div class="bchips">' + STG.map((g, j) => '<span>' + H(L(g[1], g[2])) + ' ' + per[j] + '</span>').join('') + '</div>' + cards.slice(0, MAXC).map(bkCard).join('') + more(cards.length, 'bk')) +
+      col('stay', L('On stay', '체류 중'), ST.filter(x => x.s.on).length + (ST.some(x => x.s.up) ? ' + ' + ST.filter(x => x.s.up).length + L(' arriving', ' 입국 예정') : ''), '', ST.map(stayCard).join('') || '<p class="bempty">—</p>') + '</div>';
+  }
+  function drawCal() {
+    const ST = stays().filter(x => !isNaN(x.s.a)).sort((a, b) => a.s.a - b.s.a);
+    const t = Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+    const S = Date.UTC(new Date().getFullYear(), new Date().getMonth(), 1), E = Date.UTC(new Date().getFullYear(), new Date().getMonth() + 5, 0), N = (E - S) / DAY + 1;
+    const x = ms => Math.max(0, Math.min(100, (ms - S) / DAY / N * 100));
+    const months = []; for (let i = 0; i < 5; i++) { const ms = Date.UTC(new Date().getFullYear(), new Date().getMonth() + i, 1); months.push('<span class="bmon" style="left:' + x(ms) + '%">' + H(new Date(ms).toLocaleDateString(isKO() ? 'ko-KR' : 'en-GB', { month: 'short', timeZone: 'UTC' })) + '</span>'); }
+    const rows = ST.map(r => { const end = isNaN(r.s.end) ? E : r.s.end, l = x(r.s.a), w = Math.max(1.5, x(end) - l);
+      return '<div class="brow2"><button type="button" class="bname" data-bc="' + H(r.c.id) + '"><b>' + H(r.c.nm || '?') + '</b><small>' + H(r.c.ag || '') + '</small></button><div class="btrack">' +
+        '<button type="button" data-bc="' + H(r.c.id) + '" class="bseg' + (r.s.up ? ' up' : r.s.left != null && r.s.left <= 7 ? ' soon' : '') + '" style="left:' + l + '%;width:' + w + '%">' + H(isNaN(r.s.end) ? L('no end date', '종료일 없음') : fmt(r.s.end)) + '</button></div></div>'; }).join('');
+    const ev = [];
+    for (const r of ST) { if (r.s.up) ev.push([r.s.a, L(r.c.nm + ' arrives', r.c.nm + ' 입국'), [r.c.inf, r.c.arrfl && r.c.arrfl.ap, r.c.arrfl && r.c.arrfl.t].filter(Boolean).join(' · '), 'blue']); if (!isNaN(r.s.end) && r.s.end >= t) ev.push([r.s.end, L(r.c.nm + ' leaves', r.c.nm + ' 출국'), [r.c.outf, r.c.depfl && r.c.depfl.ap, r.c.depfl && r.c.depfl.t].filter(Boolean).join(' · ') || (r.c.outd ? '' : L('one-way ticket · no return flight saved', '편도 · 귀국편 없음')), r.s.end - t <= 7 * DAY ? 'red' : '']); }
+    ev.sort((a, b) => a[0] - b[0]);
+    home.innerHTML = '<div class="bcal"><section class="bbox"><div class="bhd"><h2>' + H(L('Stays', '체류')) + '</h2><small>' + H(L(ST.filter(r => r.s.on).length + ' in Korea · ' + ST.filter(r => r.s.up).length + ' arriving', '체류 ' + ST.filter(r => r.s.on).length + ' · 입국 예정 ' + ST.filter(r => r.s.up).length)) + '</small></div>' +
+      '<div class="bgantt"><div class="brow2 bhead"><span></span><div class="btrack">' + months.join('') + '<span class="btoday" style="left:' + x(t) + '%"><em>' + H(L('Today', '오늘')) + '</em></span></div></div>' + (rows || '<p class="bempty">' + H(L('No stays.', '체류 없음')) + '</p>') + '</div></section>' +
+      '<section class="bbox"><div class="bhd"><h2>' + H(L('Next changes', '다음 변경')) + '</h2></div>' + (ev.slice(0, 10).map(e => '<div class="bchg ' + e[3] + '"><b>' + H(fmt(e[0]) + ' · ' + e[1]) + '</b><small>' + H(e[2] || '') + '</small></div>').join('') || '<p class="bempty">—</p>') + '</section></div>';
+  }
+  home.addEventListener('click', e => {
+    const k = e.target.closest('[data-bk]'); if (k) { try { window.__illuOpenK(k.dataset.bk); } catch (er) {} return; }
+    const c = e.target.closest('[data-bc]'); if (c && !e.target.closest('[data-bcard]')) { try { window.__illuOpenBkCard(c.dataset.bc); } catch (er) {} }
+  });
   /* ---------- the read-only note ---------- */
   let nt = 0;
   function flash(msg) { note.textContent = msg; note.hidden = false; clearTimeout(nt); nt = setTimeout(() => { note.hidden = true; }, 3600); }
@@ -144,7 +199,7 @@
 
   /* ---------- start when the program is ready, redraw when its data changes ---------- */
   let rt = 0;
-  const later = () => { clearTimeout(rt); rt = setTimeout(() => { if (cur === 'home') drawHome(); drawSide(); drawTop(); }, 400); };
+  const later = () => { clearTimeout(rt); rt = setTimeout(() => { if (!home.hidden) draw(); drawSide(); drawTop(); }, 400); };
   try { window.__illuVoteOnChange && window.__illuVoteOnChange(later); } catch (e) {}
   (function wait(n) {
     if (!document.documentElement.classList.contains('shready') && n < 120) { setTimeout(() => wait(n + 1), 250); return; }
